@@ -1,58 +1,378 @@
+"""Profile lifecycle, validation and isolation tests for kgm."""
+
+import json
 import os
-from kgm.cli import accounts, configure, current, profile
+import stat
+import subprocess
+import sys
+
 import pytest
 
+from kgm.cli import (
+    ProfileError,
+    accounts,
+    configure,
+    current,
+    list_profiles,
+    load_profile,
+    main,
+    profile_path,
+    root,
+)
 
-def test_profiles(tmp_path, monkeypatch):
-    monkeypatch.setenv('KGS_HOME', str(tmp_path / 'profiles'))
-    token = tmp_path / 'token'; token.write_text('KGAT_' + 'a'*32)
-    accounts(['add','lab','--file',str(token)])
-    accounts(['use','lab'])
-    assert current() == 'lab'
-    monkeypatch.setenv('KAGGLE_USERNAME','wrong')
-    configure('lab')
-    assert 'KAGGLE_USERNAME' not in os.environ
-    assert os.environ['KAGGLE_API_TOKEN'] == token.read_text()
-    assert (profile('lab') / 'access_token').stat().st_mode & 0o777 == 0o600
-    accounts(['remove','lab','-y'])
+TOKEN = "KGAT_" + "a" * 32
+TOKEN2 = "KGAT_" + "b" * 32
+LEGACY_KEY = "c" * 32
+
+
+def add_token(tmp_path, name="lab", token=TOKEN):
+    source = tmp_path / f"{name}.token"
+    source.write_text(token + "\n")
+    assert accounts(["add", name, "--file", str(source)]) == 0
+
+
+def add_legacy(tmp_path, name="colleague", username="alice", key=LEGACY_KEY):
+    source = tmp_path / f"{name}.json"
+    source.write_text(json.dumps({"username": username, "key": key}))
+    assert accounts(["add", name, "--file", str(source)]) == 0
+
+
+# ---------------------------------------------------------------- lifecycle
+
+
+def test_token_profile_lifecycle(tmp_path, capsys):
+    add_token(tmp_path)
+    assert current() == "lab"  # first profile becomes active
+    assert accounts(["list"]) == 0
+    out = capsys.readouterr().out
+    assert "* lab" in out and "token" in out
+    assert TOKEN not in out  # secrets are never printed
+
+    assert accounts(["current"]) == 0
+    assert capsys.readouterr().out.strip() == "lab"
+
+    assert accounts(["remove", "lab", "-y"]) == 0
+    assert current() is None
+    assert list_profiles() == []
+
+
+def test_legacy_profile_and_switching(tmp_path, capsys):
+    add_token(tmp_path)
+    add_legacy(tmp_path)
+    assert current() == "lab"
+    assert accounts(["use", "colleague"]) == 0
+    assert current() == "colleague"
+    capsys.readouterr()
+    assert accounts(["list", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    by_name = {row["name"]: row for row in data}
+    assert by_name["colleague"]["username"] == "alice"
+    assert by_name["colleague"]["active"] is True
+    assert by_name["lab"]["type"] == "token"
+    assert LEGACY_KEY not in json.dumps(data)
+
+
+def test_remove_non_current_keeps_current(tmp_path):
+    add_token(tmp_path)
+    add_legacy(tmp_path)
+    assert accounts(["remove", "colleague", "-y"]) == 0
+    assert current() == "lab"
+
+
+def test_remove_unknown_and_use_unknown_fail():
+    with pytest.raises(ProfileError):
+        accounts(["remove", "nope", "-y"])
+    with pytest.raises(ProfileError):
+        accounts(["use", "nope"])
+
+
+def test_duplicate_requires_force_and_force_replaces(tmp_path):
+    add_token(tmp_path)
+    with pytest.raises(ProfileError, match="--force"):
+        add_token(tmp_path, token=TOKEN2)
+    source = tmp_path / "new.token"
+    source.write_text(TOKEN2)
+    assert accounts(["add", "lab", "--file", str(source), "--force"]) == 0
+    env = {}
+    configure("lab", env)
+    assert env["KAGGLE_API_TOKEN"] == TOKEN2
+
+
+def test_force_switch_credential_type_preserves_settings(tmp_path):
+    add_legacy(tmp_path, name="lab", username="alice")
+    settings_file = profile_path("lab") / "kaggle.json"
+    data = json.loads(settings_file.read_text())
+    data["path"] = "/data/downloads"
+    settings_file.write_text(json.dumps(data))
+
+    source = tmp_path / "lab.token"
+    source.write_text(TOKEN)
+    assert accounts(["add", "lab", "--file", str(source), "--force"]) == 0
+    info = load_profile("lab")
+    assert info["type"] == "token"
+    # Non-credential settings survive; legacy credentials are gone.
+    remaining = json.loads(settings_file.read_text())
+    assert remaining == {"path": "/data/downloads"}
+
+
+def test_prompt_add_token_and_legacy(tmp_path, monkeypatch):
+    monkeypatch.setattr("kgm.cli.getpass.getpass", lambda prompt: TOKEN)
+    assert accounts(["add", "lab", "--token"]) == 0
+    assert load_profile("lab")["type"] == "token"
+
+    answers = iter(["bob"])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
+    monkeypatch.setattr("kgm.cli.getpass.getpass", lambda prompt: LEGACY_KEY)
+    assert accounts(["add", "bob", "--legacy"]) == 0
+    assert load_profile("bob")["username"] == "bob"
+
+
+# --------------------------------------------------------------- validation
+
+
+@pytest.mark.parametrize("name", ["../bad", "", ".hidden", "a/b", "a b", "-x", "x" * 65])
+def test_invalid_profile_names(name):
+    with pytest.raises(ProfileError):
+        profile_path(name)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "not-a-token",
+        "KGAT_too_short",
+        "KGRT_" + "a" * 32,
+        '{"username": "alice"}',
+        '{"username": "alice", "key": "KGAT_' + "a" * 32 + '"}',
+        '{"username": "", "key": "' + LEGACY_KEY + '"}',
+        "[1, 2]",
+    ],
+)
+def test_invalid_credential_files_rejected(tmp_path, content):
+    source = tmp_path / "bad"
+    source.write_text(content)
+    with pytest.raises(ProfileError):
+        accounts(["add", "lab", "--file", str(source)])
+    assert list_profiles() == []
+
+
+def test_missing_file_rejected(tmp_path):
+    with pytest.raises(ProfileError, match="not found"):
+        accounts(["add", "lab", "--file", str(tmp_path / "nope")])
+
+
+def test_both_credential_types_is_ambiguous(tmp_path):
+    add_token(tmp_path)
+    (profile_path("lab") / "kaggle.json").write_text(
+        json.dumps({"username": "alice", "key": LEGACY_KEY})
+    )
+    with pytest.raises(ProfileError, match="both"):
+        load_profile("lab")
+    # ...and it is reported, not hidden, in listings.
+    assert list_profiles()[0]["type"] == "invalid"
+
+
+def test_settings_only_kaggle_json_beside_token_is_fine(tmp_path):
+    add_token(tmp_path)
+    (profile_path("lab") / "kaggle.json").write_text(json.dumps({"path": "/data"}))
+    assert load_profile("lab")["type"] == "token"
+
+
+def test_symlinked_profile_and_credential_rejected(tmp_path):
+    add_token(tmp_path)
+    link = root() / "link"
+    link.symlink_to(profile_path("lab"), target_is_directory=True)
+    with pytest.raises(ProfileError, match="symlink"):
+        load_profile("link")
+
+    credential = profile_path("lab") / "access_token"
+    target = tmp_path / "elsewhere"
+    target.write_text(TOKEN)
+    credential.unlink()
+    credential.symlink_to(target)
+    with pytest.raises(ProfileError, match="symlink"):
+        load_profile("lab")
+
+
+def test_dangling_current_marker_is_ignored(tmp_path):
+    add_token(tmp_path)
+    (root() / ".current").write_text("ghost\n")
     assert current() is None
 
 
-def test_invalid_name():
-    with pytest.raises(ValueError):
-        profile('../bad')
+# -------------------------------------------------------------- permissions
 
 
-@pytest.mark.parametrize('name', ['', '.', '..', '../escape', '/absolute', 'a/b', 'a b'])
-def test_reject_unsafe_names(name):
-    with pytest.raises(ValueError):
-        profile(name)
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permissions")
+def test_permissions_are_owner_only(tmp_path):
+    add_token(tmp_path)
+    add_legacy(tmp_path)
+    assert stat.S_IMODE(root().stat().st_mode) == 0o700
+    for name, filename in [("lab", "access_token"), ("colleague", "kaggle.json")]:
+        assert stat.S_IMODE(profile_path(name).stat().st_mode) == 0o700
+        assert stat.S_IMODE((profile_path(name) / filename).stat().st_mode) == 0o600
 
 
-def test_missing_profile(tmp_path, monkeypatch):
-    monkeypatch.setenv('KGS_HOME', str(tmp_path))
-    with pytest.raises(ValueError, match='Unknown profile'):
-        configure('missing')
+# ---------------------------------------------------------------- isolation
 
 
-def test_invalid_token(tmp_path, monkeypatch):
-    monkeypatch.setenv('KGS_HOME', str(tmp_path / 'profiles'))
-    token = tmp_path / 'token'
-    token.write_text('invalid')
-    with pytest.raises(ValueError):
-        accounts(['add', 'lab', '--file', str(token)])
-    assert not profile('lab').exists()
+def test_configure_token_drops_inherited_kaggle_env(tmp_path):
+    add_token(tmp_path)
+    env = {
+        "KAGGLE_USERNAME": "wrong",
+        "KAGGLE_KEY": LEGACY_KEY,
+        "KAGGLE_API_TOKEN": TOKEN2,
+        "KAGGLE_CONFIG_DIR": "/somewhere/else",
+        "KGM_MANAGED_PROFILE": "0",
+        "PATH": "/usr/bin",
+    }
+    info = configure("lab", env)
+    assert info["type"] == "token" and "_secret" not in info
+    assert env["KAGGLE_API_TOKEN"] == TOKEN
+    assert "KAGGLE_USERNAME" not in env and "KAGGLE_KEY" not in env
+    assert env["KAGGLE_CONFIG_DIR"] == str(profile_path("lab"))
+    assert env["KGM_MANAGED_PROFILE"] == "1"
+    assert env["PATH"] == "/usr/bin"
 
 
-def test_two_profiles(tmp_path, monkeypatch):
-    monkeypatch.setenv('KGS_HOME', str(tmp_path / 'profiles'))
-    for name, char in [('first', 'a'), ('second', 'b')]:
-        token = tmp_path / name
-        token.write_text('KGAT_' + char * 32)
-        accounts(['add', name, '--file', str(token)])
-    accounts(['use', 'first'])
-    configure('second')
-    assert current() == 'first'
-    assert os.environ['KAGGLE_API_TOKEN'] == 'KGAT_' + 'b' * 32
-    configure('first')
-    assert os.environ['KAGGLE_API_TOKEN'] == 'KGAT_' + 'a' * 32
+def test_configure_legacy_sets_only_legacy_env(tmp_path):
+    add_legacy(tmp_path)
+    env = {"KAGGLE_API_TOKEN": TOKEN}
+    configure("colleague", env)
+    assert "KAGGLE_API_TOKEN" not in env
+    assert env["KAGGLE_USERNAME"] == "alice"
+    assert env["KAGGLE_KEY"] == LEGACY_KEY
+    assert env["KGM_PROFILE_TYPE"] == "legacy"
+
+
+def test_kgs_home_store_is_reused(tmp_path, monkeypatch):
+    monkeypatch.delenv("KGM_HOME")
+    monkeypatch.setenv("KGS_HOME", str(tmp_path / "kgs"))
+    source = tmp_path / "t"
+    source.write_text(TOKEN)
+    assert accounts(["add", "lab", "--file", str(source)]) == 0
+    assert (tmp_path / "kgs" / "lab" / "access_token").is_file()
+
+
+# ------------------------------------------------------------------- doctor
+
+
+def test_doctor_ok_and_problems(tmp_path, capsys, monkeypatch):
+    add_token(tmp_path)
+    assert accounts(["doctor"]) == 0
+    assert "lab: ok" in capsys.readouterr().out
+
+    if os.name == "posix":
+        os.chmod(profile_path("lab") / "access_token", 0o644)
+        assert accounts(["doctor", "lab"]) == 1
+        assert "readable by others" in capsys.readouterr().out
+
+
+def test_doctor_warns_about_stray_home_token_for_legacy(tmp_path, capsys, monkeypatch):
+    add_legacy(tmp_path)
+    fake_home = tmp_path / "home"
+    (fake_home / ".kaggle").mkdir(parents=True)
+    (fake_home / ".kaggle" / "access_token").write_text(TOKEN2)
+    monkeypatch.setenv("HOME", str(fake_home))
+    assert accounts(["doctor", "colleague"]) == 1
+    assert "~/.kaggle/access_token" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------- env
+
+
+def test_env_output_has_no_secret(tmp_path, capsys):
+    add_token(tmp_path)
+    assert accounts(["env", "lab"]) == 0
+    out = capsys.readouterr().out
+    assert "KAGGLE_CONFIG_DIR=" in out
+    assert TOKEN not in out
+
+
+# -------------------------------------------------------------------- quota
+
+
+def test_quota_runs_each_profile_in_subprocess(tmp_path, capsys, monkeypatch):
+    add_token(tmp_path)
+    add_legacy(tmp_path)
+    calls = []
+
+    def fake_run(command, capture_output, text):
+        calls.append(command)
+        return subprocess.CompletedProcess(
+            command, 0, stdout="GPU,1.0,29.0,30.0,2026-12-20T00:00:00Z\nTPU,0,20,20,2026-12-20T00:00:00Z\n", stderr=""
+        )
+
+    monkeypatch.setattr("kgm.cli.subprocess.run", fake_run)
+    assert accounts(["quota"]) == 0
+    out = capsys.readouterr().out
+    assert "lab" in out and "colleague" in out and "GPU" in out and "29.0" in out
+    assert [call[4] for call in calls] == ["colleague", "lab"] or [call[4] for call in calls] == ["lab", "colleague"]
+    assert all(call[1:3] == ["-m", "kgm"] for call in calls)
+
+
+def test_quota_failure_is_reported(tmp_path, capsys, monkeypatch):
+    add_token(tmp_path)
+    monkeypatch.setattr(
+        "kgm.cli.subprocess.run",
+        lambda command, capture_output, text: subprocess.CompletedProcess(command, 1, stdout="", stderr="boom"),
+    )
+    assert accounts(["quota", "lab"]) == 1
+    assert "error: boom" in capsys.readouterr().out
+
+
+# --------------------------------------------------------------- forwarding
+
+
+def test_main_help_and_version_do_not_import_kaggle(capsys):
+    assert main(["--help"]) == 0
+    out = capsys.readouterr().out
+    assert "kgm accounts" in out and "kernels" in out
+    assert main(["--version"]) == 0
+    assert "Kaggle Manager CLI" in capsys.readouterr().out
+
+
+def test_main_unknown_profile_is_clean_error(capsys):
+    assert main(["--profile", "ghost", "kernels", "list"]) == 1
+    assert "Unknown profile" in capsys.readouterr().err
+
+
+def test_managed_auth_and_credential_config_are_blocked(tmp_path, capsys):
+    add_token(tmp_path)
+    assert main(["--profile", "lab", "auth", "login"]) == 1
+    assert "disabled for managed" in capsys.readouterr().err
+    assert main(["--profile", "lab", "config", "set", "-n", "username", "-v", "mallory"]) == 1
+    assert "overwrite profile credentials" in capsys.readouterr().err
+    assert main(["--profile", "lab", "config", "unset", "--name=key"]) == 1
+
+
+def test_forwarding_passes_args_and_profile_env(tmp_path, monkeypatch):
+    add_legacy(tmp_path)
+    seen = {}
+
+    class FakeUpstream:
+        pass
+
+    def fake_main():
+        seen["argv"] = list(sys.argv)
+        seen["username"] = os.environ.get("KAGGLE_USERNAME")
+        seen["managed"] = os.environ.get("KGM_MANAGED_PROFILE")
+        return 0
+
+    fake_module = type(sys)("kaggle.cli")
+    fake_module.main = fake_main
+    monkeypatch.setitem(sys.modules, "kaggle.cli", fake_module)
+    assert main(["run", "colleague", "--", "kaggle", "kernels", "list", "--mine"]) == 0
+    assert seen["argv"] == ["kgm", "kernels", "list", "--mine"]
+    assert seen["username"] == "alice"
+    assert seen["managed"] == "1"
+
+
+def test_default_auth_clears_managed_markers(monkeypatch):
+    monkeypatch.setenv("KGM_MANAGED_PROFILE", "1")
+    seen = {}
+    fake_module = type(sys)("kaggle.cli")
+    fake_module.main = lambda: seen.setdefault("managed", os.environ.get("KGM_MANAGED_PROFILE")) or 0
+    monkeypatch.setitem(sys.modules, "kaggle.cli", fake_module)
+    assert main(["--default-auth", "kernels", "list"]) == 0
+    assert seen["managed"] is None
