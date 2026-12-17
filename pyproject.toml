@@ -1,0 +1,117 @@
+[build-system]
+requires = [
+    "hatchling",
+]
+build-backend = "hatchling.build"
+
+[project]
+name = "kaggle-manager-cli"
+dynamic = [
+    "version",
+]
+description = "Profile-aware Kaggle Manager CLI: full official Kaggle CLI with isolated account profiles"
+authors = [
+    { name = "Kaggle", email = "support@kaggle.com" },
+]
+license = { file = "LICENSE.txt" }
+readme = "README.md"
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+]
+keywords = ["Kaggle", "API", "CLI", "profiles", "notebooks", "datasets"]
+requires-python = ">= 3.11"
+dependencies = [
+    "bleach",
+    "kagglesdk >= 0.1.38, < 1.0", # sync with kagglehub
+    "python-slugify",
+    "requests",
+    # requests sets no certifi floor; older bundles trust the compromised emSign/eMudhra roots (GHSA-6q48-6c7w-9gw2).
+    "certifi >= 2026.10.19",
+    "python-dateutil",
+    "tqdm",
+    "urllib3 >= 1.15.1",
+    "packaging",
+    "protobuf",
+    "jupytext",
+    "python-dotenv",
+]
+
+[project.scripts]
+kgm = "kgm.cli:main"
+kaggle-manager = "kgm.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/luan-thnh/kaggle-manager-cli"
+Issues = "https://github.com/luan-thnh/kaggle-manager-cli/issues"
+Upstream = "https://github.com/Kaggle/kaggle-cli"
+
+[tool.hatch.version]
+path = "src/kgm/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kaggle", "src/kgm"]
+
+[tool.hatch.envs.test]
+dependencies = [
+    "pytest",
+    "pytest-cov"
+]
+
+[tool.hatch.envs.test.scripts]
+local = "source tools/use-localhost.sh; cd tests/backend; python backend_tests.py --failfast"
+prod = "source tools/use-prod.sh; cd tests/backend; python backend_tests.py --failfast"
+integration = "pytest tests/integration"
+cov = "pytest --cov=src/kaggle --cov-report=xml --cov-report=html --cov-report=term-missing tests/unit"
+
+[tool.hatch.envs.lint]
+detached = true
+dependencies = [
+    "black >= 24.10.0",
+    "mypy >= 1.15.0",
+    # Pre-install `types-*` packages to speed up lint:typing command.
+    "types-requests",
+    "types-tqdm",
+    "types-python-slugify",
+    # Needed for the `typing` lint command to find the `pytest` types.
+    "pytest"
+]
+
+[tool.hatch.envs.lint.scripts]
+typing = "mypy --install-types --non-interactive {args:src/kaggle tests}"
+style = [
+  "black --check --diff {args:.}",
+]
+fmt = [
+  "black {args:.}",
+  "style",
+]
+all = [
+  "style",
+  "typing",
+]
+
+[tool.docformatter]
+recursive = true
+
+[tool.black]
+target-version = ["py311"]
+line-length = 120
+
+[[tool.mypy.overrides]]
+module = [
+    # TODO(b/505845982): Generate type hints for kagglesdk
+    "kagglesdk.*",
+    "kaggle_api_extended.*",
+    "jupytext.*",
+    "dotenv.*"
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = [
+    "tests/unit",
+    "tests/manager",
+]
+pythonpath = ["src"]
