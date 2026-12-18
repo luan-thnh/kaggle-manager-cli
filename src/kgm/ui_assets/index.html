@@ -1030,6 +1030,45 @@
       border-top: 1px solid var(--border);
       margin-top: 6px;
     }
+    @keyframes kgmSpin { to { transform: rotate(360deg); } }
+    @keyframes kgmShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    .loading-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 48px 16px;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 2px solid #2e2e34;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: kgmSpin 0.75s linear infinite;
+    }
+    .loading-skeletons {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .loading-skeleton {
+      height: 12px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #1b1b1f 25%, #26262c 50%, #1b1b1f 75%);
+      background-size: 200% 100%;
+      animation: kgmShimmer 1.4s ease-in-out infinite;
+    }
     .nowrap { white-space: nowrap; }
   </style>
 </head>
@@ -1373,6 +1412,7 @@
         ref: null,
         profile: null,
         version: 'latest',
+        _reqSeq: 0,
         versions: [],
         subView: 'notebook',
         status: null,
@@ -1919,6 +1959,21 @@
       return `<span class="badge ${cls}">${esc(status)}</span>`;
     }
 
+    function renderLoadingState(label = 'Loading...', withSkeleton = true) {
+      const skels = withSkeleton
+        ? `<div class="loading-skeletons">
+            <div class="loading-skeleton" style="width:88%"></div>
+            <div class="loading-skeleton" style="width:72%"></div>
+            <div class="loading-skeleton" style="width:56%"></div>
+          </div>`
+        : '';
+      return `<div class="loading-state" role="status" aria-live="polite">
+        <div class="spinner"></div>
+        <div>${esc(label)}</div>
+        ${skels}
+      </div>`;
+    }
+
     async function loadKernels(profileName = state.nbProfile) {
       if (!profileName) {
         renderKernels();
@@ -1928,6 +1983,7 @@
       const btn = document.getElementById('btnRefreshNotebooks');
       btn.disabled = true;
       btn.textContent = 'Loading...';
+      document.getElementById('notebooksList').innerHTML = renderLoadingState('Loading notebooks...', false);
       try {
         const data = await api(`/api/kernels?profile=${encodeURIComponent(profileName)}&page_size=15`);
         state.kernels = data.kernels || [];
@@ -2528,25 +2584,41 @@
     async function loadVersionInspectorData() {
       const { profile, ref, version } = state.logViewer;
       const verArg = version === 'latest' ? null : version;
-      document.getElementById('logTerminal').innerHTML = '<div style="color:var(--muted)">Fetching logs...</div>';
-      const bundle = await api('/api/kernels/bundle', {
-        method: 'POST',
-        body: { profile, ref, version: verArg, include_detail: false },
-      });
-      state.kernelStatuses[ref] = bundle.status;
-      state.logViewer.status = bundle.status;
-      state.logViewer.entries = bundle.entries || [];
-      state.logViewer.rawText = bundle.raw_text || '';
-      state.logViewer.files = bundle.files || [];
-      state.logViewer.filesHasMore = Boolean(bundle.has_more);
-      state.logViewer.expandedDirs = new Set();
-      state.logViewer.autoExpandedOnce = false;
-      updateLogStatusBadge(bundle.status);
-      renderKernels();
-      renderLogEntries();
-      renderOutputFiles();
-      if (bundle.status === 'COMPLETE' || bundle.status === 'ERROR') {
-        stopLogAutoRefresh();
+      const reqId = ++state.logViewer._reqSeq;
+      const refreshBtn = document.getElementById('btnRefreshLogs');
+      const statusBadge = document.getElementById('logStatusBadge');
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = 'Loading...';
+      statusBadge.className = 'badge';
+      statusBadge.textContent = 'Loading...';
+      document.getElementById('outputsFileList').innerHTML = renderLoadingState('Loading version outputs...', true);
+      document.getElementById('logTerminal').innerHTML = renderLoadingState('Fetching logs...', false);
+      try {
+        const bundle = await api('/api/kernels/bundle', {
+          method: 'POST',
+          body: { profile, ref, version: verArg, include_detail: false },
+        });
+        if (reqId !== state.logViewer._reqSeq) return;
+        state.kernelStatuses[ref] = bundle.status;
+        state.logViewer.status = bundle.status;
+        state.logViewer.entries = bundle.entries || [];
+        state.logViewer.rawText = bundle.raw_text || '';
+        state.logViewer.files = bundle.files || [];
+        state.logViewer.filesHasMore = Boolean(bundle.has_more);
+        state.logViewer.expandedDirs = new Set();
+        state.logViewer.autoExpandedOnce = false;
+        updateLogStatusBadge(bundle.status);
+        renderKernels();
+        renderLogEntries();
+        renderOutputFiles();
+        if (bundle.status === 'COMPLETE' || bundle.status === 'ERROR') {
+          stopLogAutoRefresh();
+        }
+      } finally {
+        if (reqId === state.logViewer._reqSeq) {
+          refreshBtn.disabled = false;
+          refreshBtn.textContent = 'Refresh';
+        }
       }
     }
 
@@ -2555,6 +2627,7 @@
         toast('Select a profile first', 'err');
         return;
       }
+      const reqId = ++state.logViewer._reqSeq;
       const isNewKernel = state.logViewer.ref !== ref || state.logViewer.profile !== profile;
       state.logViewer.ref = ref;
       state.logViewer.profile = profile;
@@ -2572,14 +2645,29 @@
       document.getElementById('inspectorEmpty').classList.add('hidden');
       document.getElementById('inspectorContent').classList.remove('hidden');
       setInspectorView(state.logViewer.subView || 'notebook');
-      document.getElementById('logTerminal').innerHTML = '<div style="color:var(--muted)">Loading notebook...</div>';
+
+      const refreshBtn = document.getElementById('btnRefreshLogs');
+      const statusBadge = document.getElementById('logStatusBadge');
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = 'Loading...';
+      statusBadge.className = 'badge';
+      statusBadge.textContent = 'Loading...';
+
+      const needDetail = isNewKernel || !state.logViewer.versions.length;
+      if (needDetail) {
+        document.getElementById('nbCodeView').innerHTML = renderLoadingState('Loading notebook...', true);
+        document.getElementById('nbInputView').innerHTML = renderLoadingState('Loading inputs...', false);
+      }
+      document.getElementById('outputsFileList').innerHTML = renderLoadingState('Loading output tree...', true);
+      document.getElementById('logTerminal').innerHTML = renderLoadingState('Loading logs...', false);
+
       try {
-        const needDetail = isNewKernel || !state.logViewer.versions.length;
         const verArg = state.logViewer.version === 'latest' ? null : state.logViewer.version;
         const bundle = await api('/api/kernels/bundle', {
           method: 'POST',
           body: { profile, ref, version: verArg, include_detail: needDetail },
         });
+        if (reqId !== state.logViewer._reqSeq) return;
         if (bundle.detail) {
           state.logViewer.versions = bundle.detail.versions || [];
           state.logViewer.cells = bundle.detail.cells || [];
@@ -2603,8 +2691,15 @@
           stopLogAutoRefresh();
         }
       } catch (err) {
+        if (reqId !== state.logViewer._reqSeq) return;
+        document.getElementById('nbCodeView').innerHTML = `<div class="account-error">${esc(err.message)}</div>`;
         document.getElementById('logTerminal').innerHTML = `<div class="account-error">${esc(err.message)}</div>`;
         toast(err.message, 'err');
+      } finally {
+        if (reqId === state.logViewer._reqSeq) {
+          refreshBtn.disabled = false;
+          refreshBtn.textContent = 'Refresh';
+        }
       }
     }
 
