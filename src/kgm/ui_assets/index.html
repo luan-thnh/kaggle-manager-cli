@@ -473,6 +473,90 @@
     }
     .toast.ok { border-color: rgba(46, 160, 67, 0.55); }
     .toast.err { border-color: rgba(248, 81, 73, 0.6); color: #ff7b72; }
+
+    select.control, input.control {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+    select.control:focus, input.control:focus { border-color: var(--accent); }
+    input.control { min-width: 230px; }
+    a.btn-link {
+      text-decoration: none;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      padding: 5px 12px;
+      font-size: 12px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    a.btn-link:hover { border-color: #4a4a50; color: var(--text); background: #2e2e32; }
+
+    .log-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .filter-pills {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .filter-pills button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      padding: 3px 10px;
+      font-size: 11px;
+      border-radius: 999px;
+    }
+    .filter-pills button.active {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .log-terminal {
+      background: #0d0d0e;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      max-height: 440px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .log-line {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .log-time { color: #6e7681; flex-shrink: 0; font-size: 11px; min-width: 58px; }
+    .log-stream {
+      flex-shrink: 0;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 0 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .log-stream.stdout { color: #e8eaed; background: #252528; }
+    .log-stream.stderr { color: #9aa0a6; background: #1b1b1d; }
+    .log-data.stdout { color: #f1f3f4; }
+    .log-data.stderr { color: #9aa0a6; }
   </style>
 </head>
 <body>
@@ -513,6 +597,9 @@
     <div class="tabs" role="tablist">
       <button id="tabAccountsBtn" class="tab-btn active" type="button">
         Kaggle Accounts <span id="accountsCount" class="badge">0</span>
+      </button>
+      <button id="tabNotebooksBtn" class="tab-btn" type="button">
+        Notebooks <span id="notebooksCount" class="badge">0</span>
       </button>
       <button id="tabSecretsBtn" class="tab-btn" type="button">
         Secret Keys <span id="secretsCount" class="badge">0</span>
@@ -558,6 +645,49 @@
 
       <div id="presetBar" class="preset-bar"></div>
       <div id="secretsList" class="card"></div>
+    </section>
+
+    <!-- TAB 3: NOTEBOOKS & LOGS -->
+    <section id="tabNotebooks" class="hidden">
+      <div class="toolbar">
+        <div class="btn-row">
+          <select id="nbProfileSelect" class="control" aria-label="Account profile"></select>
+          <button id="btnRefreshNotebooks" class="primary" type="button">Load Notebooks</button>
+        </div>
+        <div class="btn-row">
+          <input id="nbManualRef" class="control" placeholder="owner/notebook-slug" autocomplete="off" />
+          <button id="btnOpenManualLogs" type="button">View Logs</button>
+        </div>
+      </div>
+
+      <div id="notebooksList" class="stack"></div>
+
+      <div id="logViewerPanel" class="panel hidden">
+        <div class="panel-head">
+          <div class="btn-row">
+            <span id="logViewerTitle" style="text-transform:none;font-family:var(--mono);color:var(--text)">Logs</span>
+            <span id="logStatusBadge" class="badge">...</span>
+          </div>
+          <div class="log-controls">
+            <div class="filter-pills" role="group" aria-label="Stream filter">
+              <button type="button" class="active" data-stream="all" onclick="setLogFilter('all')">All</button>
+              <button type="button" data-stream="stdout" onclick="setLogFilter('stdout')">stdout</button>
+              <button type="button" data-stream="stderr" onclick="setLogFilter('stderr')">stderr</button>
+            </div>
+            <label class="checkbox-row" style="font-size:12px;text-transform:none;letter-spacing:0">
+              <input id="chkAutoRefreshLogs" type="checkbox" />
+              <span>Auto (15s)</span>
+            </label>
+            <button id="btnRefreshLogs" class="sm" type="button">Refresh</button>
+            <button id="btnCopyLogs" class="sm" type="button">Copy</button>
+            <button id="btnDownloadLogOutput" class="sm" type="button">Download</button>
+            <button id="btnCloseLogs" class="sm" type="button">Close</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div id="logTerminal" class="log-terminal"></div>
+        </div>
+      </div>
     </section>
   </div>
 
@@ -698,6 +828,10 @@
       secrets: [],
       presets: [],
       quotas: {},
+      kernels: [],
+      kernelStatuses: {},
+      nbProfile: null,
+      logViewer: { ref: null, profile: null, status: null, entries: [], rawText: '', filter: 'all', timer: null },
       accountMode: 'token',
       revealed: {},
       confirmCb: null,
@@ -754,14 +888,31 @@
       if (cb) await cb();
     });
 
+    function stopLogAutoRefresh() {
+      if (state.logViewer.timer) {
+        clearInterval(state.logViewer.timer);
+        state.logViewer.timer = null;
+      }
+      const chk = document.getElementById('chkAutoRefreshLogs');
+      if (chk) chk.checked = false;
+    }
+
     function switchTab(tab) {
-      const isAcc = tab === 'accounts';
-      document.getElementById('tabAccounts').classList.toggle('hidden', !isAcc);
-      document.getElementById('tabSecrets').classList.toggle('hidden', isAcc);
-      document.getElementById('tabAccountsBtn').classList.toggle('active', isAcc);
-      document.getElementById('tabSecretsBtn').classList.toggle('active', !isAcc);
+      if (tab !== 'notebooks') {
+        stopLogAutoRefresh();
+      }
+      document.getElementById('tabAccounts').classList.toggle('hidden', tab !== 'accounts');
+      document.getElementById('tabNotebooks').classList.toggle('hidden', tab !== 'notebooks');
+      document.getElementById('tabSecrets').classList.toggle('hidden', tab !== 'secrets');
+      document.getElementById('tabAccountsBtn').classList.toggle('active', tab === 'accounts');
+      document.getElementById('tabNotebooksBtn').classList.toggle('active', tab === 'notebooks');
+      document.getElementById('tabSecretsBtn').classList.toggle('active', tab === 'secrets');
+      if (tab === 'notebooks' && !state.kernels.length && state.nbProfile) {
+        loadKernels(state.nbProfile).catch(e => toast(e.message, 'err'));
+      }
     }
     document.getElementById('tabAccountsBtn').addEventListener('click', () => switchTab('accounts'));
+    document.getElementById('tabNotebooksBtn').addEventListener('click', () => switchTab('notebooks'));
     document.getElementById('tabSecretsBtn').addEventListener('click', () => switchTab('secrets'));
 
     async function loadOverview() {
@@ -779,6 +930,7 @@
       state.active = data.active;
       document.getElementById('accountsCount').textContent = String(state.profiles.length);
       document.getElementById('activePill').textContent = `Active: ${state.active || '(none)'}`;
+      syncNotebookProfileSelect();
       renderProfiles();
     }
 
@@ -1175,6 +1327,249 @@
       }
     }
 
+    // ---------------- NOTEBOOKS & LOGS ----------------
+
+    function syncNotebookProfileSelect() {
+      const sel = document.getElementById('nbProfileSelect');
+      const valid = state.profiles.filter(p => p.type !== 'invalid');
+      if (!valid.length) {
+        sel.innerHTML = '<option value="">(no profiles)</option>';
+        state.nbProfile = null;
+        return;
+      }
+      if (!state.nbProfile || !valid.some(p => p.name === state.nbProfile)) {
+        state.nbProfile = state.active && valid.some(p => p.name === state.active)
+          ? state.active
+          : valid[0].name;
+      }
+      sel.innerHTML = valid.map(p =>
+        `<option value="${esc(p.name)}" ${p.name === state.nbProfile ? 'selected' : ''}>${esc(p.name)}${p.username ? ` (@${esc(p.username)})` : ''}</option>`
+      ).join('');
+    }
+
+    function statusBadgeHtml(status) {
+      if (!status) return '';
+      const cls = status === 'COMPLETE'
+        ? 'ok'
+        : status === 'RUNNING'
+          ? 'accent'
+          : status === 'ERROR'
+            ? 'danger'
+            : 'warn';
+      return `<span class="badge ${cls}">${esc(status)}</span>`;
+    }
+
+    async function loadKernels(profileName = state.nbProfile) {
+      if (!profileName) {
+        renderKernels();
+        return;
+      }
+      state.nbProfile = profileName;
+      const btn = document.getElementById('btnRefreshNotebooks');
+      btn.disabled = true;
+      btn.textContent = 'Loading...';
+      try {
+        const data = await api(`/api/kernels?profile=${encodeURIComponent(profileName)}&page_size=15`);
+        state.kernels = data.kernels || [];
+        document.getElementById('notebooksCount').textContent = String(state.kernels.length);
+        renderKernels();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Load Notebooks';
+      }
+    }
+
+    function renderKernels() {
+      const container = document.getElementById('notebooksList');
+      if (!state.nbProfile) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <strong>No Kaggle profile selected</strong>
+            Add an account in Kaggle Accounts first to browse its notebooks and logs.
+          </div>`;
+        return;
+      }
+      if (!state.kernels.length) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <strong>No notebooks found for "${esc(state.nbProfile)}"</strong>
+            Push a notebook with kgm or enter an owner/slug above to inspect its logs.
+          </div>`;
+        return;
+      }
+      container.innerHTML = state.kernels.map(k => {
+        const st = state.kernelStatuses[k.ref];
+        const when = k.lastRunTime ? k.lastRunTime.replace('T', ' ').slice(0, 16) + ' UTC' : 'never run';
+        return `
+          <div class="account-row">
+            <div class="account-top">
+              <div class="account-info">
+                <div class="account-title">
+                  <span class="account-name">${esc(k.title)}</span>
+                  ${statusBadgeHtml(st)}
+                </div>
+                <div class="account-sub">${esc(k.ref)} · Last run: ${esc(when)}</div>
+              </div>
+              <div class="btn-row">
+                <button class="sm" type="button" onclick="checkKernelStatus('${esc(k.ref)}')">Status</button>
+                <button class="sm primary" type="button" onclick="openKernelLogs('${esc(k.ref)}')">Logs</button>
+                <button class="sm" type="button" onclick="downloadKernelOutput('${esc(k.ref)}')">Download</button>
+                <a class="btn-link" href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">Kaggle ↗</a>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    async function checkKernelStatus(ref, profile = state.nbProfile) {
+      try {
+        const res = await api('/api/kernels/status', { method: 'POST', body: { profile, ref } });
+        state.kernelStatuses[ref] = res.status;
+        if (state.logViewer.ref === ref) {
+          state.logViewer.status = res.status;
+          updateLogStatusBadge(res.status);
+          if (res.status === 'COMPLETE' || res.status === 'ERROR') {
+            stopLogAutoRefresh();
+          }
+        }
+        renderKernels();
+        return res.status;
+      } catch (err) {
+        toast(err.message, 'err');
+        return null;
+      }
+    }
+
+    function updateLogStatusBadge(status) {
+      const el = document.getElementById('logStatusBadge');
+      el.className = 'badge ' + (status === 'COMPLETE' ? 'ok' : status === 'RUNNING' ? 'accent' : status === 'ERROR' ? 'danger' : 'warn');
+      el.textContent = status || 'UNKNOWN';
+    }
+
+    function formatLogTime(t) {
+      if (t === null || t === undefined || Number.isNaN(Number(t))) return '--:--.-';
+      const sec = Number(t);
+      const mins = Math.floor(sec / 60);
+      const rem = (sec - mins * 60).toFixed(1).padStart(4, '0');
+      return `${String(mins).padStart(2, '0')}:${rem}`;
+    }
+
+    function setLogFilter(stream) {
+      state.logViewer.filter = stream;
+      document.querySelectorAll('#logViewerPanel .filter-pills button').forEach(b => {
+        b.classList.toggle('active', b.dataset.stream === stream);
+      });
+      renderLogEntries();
+    }
+
+    function renderLogEntries() {
+      const term = document.getElementById('logTerminal');
+      const filter = state.logViewer.filter;
+      const rows = (state.logViewer.entries || []).filter(e => filter === 'all' || e.stream === filter);
+      if (!rows.length) {
+        term.innerHTML = '<div style="color:var(--muted)">No log lines yet (notebook may still be queued or starting).</div>';
+        return;
+      }
+      term.innerHTML = rows.map(e => {
+        const stream = e.stream === 'stderr' ? 'stderr' : 'stdout';
+        return `<div class="log-line">
+          <span class="log-time">${esc(formatLogTime(e.time))}</span>
+          <span class="log-stream ${stream}">${stream}</span>
+          <span class="log-data ${stream}">${esc(e.data.replace(/\n$/, ''))}</span>
+        </div>`;
+      }).join('');
+      term.scrollTop = term.scrollHeight;
+    }
+
+    async function openKernelLogs(ref, profile = state.nbProfile) {
+      if (!profile) {
+        toast('Select a profile first', 'err');
+        return;
+      }
+      state.logViewer.ref = ref;
+      state.logViewer.profile = profile;
+      document.getElementById('logViewerTitle').textContent = `${ref} (${profile})`;
+      document.getElementById('logViewerPanel').classList.remove('hidden');
+      document.getElementById('logTerminal').innerHTML = '<div style="color:var(--muted)">Fetching logs...</div>';
+      try {
+        const [stRes, logRes] = await Promise.all([
+          api('/api/kernels/status', { method: 'POST', body: { profile, ref } }),
+          api('/api/kernels/logs', { method: 'POST', body: { profile, ref } }),
+        ]);
+        state.kernelStatuses[ref] = stRes.status;
+        state.logViewer.status = stRes.status;
+        state.logViewer.entries = logRes.entries || [];
+        state.logViewer.rawText = logRes.raw_text || '';
+        updateLogStatusBadge(stRes.status);
+        renderKernels();
+        renderLogEntries();
+        if (stRes.status === 'COMPLETE' || stRes.status === 'ERROR') {
+          stopLogAutoRefresh();
+        }
+      } catch (err) {
+        document.getElementById('logTerminal').innerHTML = `<div class="account-error">${esc(err.message)}</div>`;
+        toast(err.message, 'err');
+      }
+    }
+
+    async function downloadKernelOutput(ref, profile = state.nbProfile) {
+      if (!profile) return;
+      try {
+        toast(`Downloading output for ${ref}...`);
+        const res = await api('/api/kernels/output', { method: 'POST', body: { profile, ref } });
+        const count = (res.files || []).length;
+        toast(`Saved ${count} file(s) to ${res.path}`);
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    }
+
+    document.getElementById('nbProfileSelect').addEventListener('change', (ev) => {
+      stopLogAutoRefresh();
+      loadKernels(ev.target.value).catch(e => toast(e.message, 'err'));
+    });
+    document.getElementById('btnRefreshNotebooks').addEventListener('click', () => {
+      loadKernels(document.getElementById('nbProfileSelect').value).catch(e => toast(e.message, 'err'));
+    });
+    document.getElementById('btnOpenManualLogs').addEventListener('click', () => {
+      const ref = document.getElementById('nbManualRef').value.trim();
+      if (!ref) {
+        toast('Enter owner/notebook-slug first', 'err');
+        return;
+      }
+      openKernelLogs(ref, document.getElementById('nbProfileSelect').value);
+    });
+    document.getElementById('btnRefreshLogs').addEventListener('click', () => {
+      if (state.logViewer.ref) openKernelLogs(state.logViewer.ref, state.logViewer.profile);
+    });
+    document.getElementById('btnCopyLogs').addEventListener('click', async () => {
+      if (!state.logViewer.rawText) {
+        toast('No log text to copy', 'err');
+        return;
+      }
+      await navigator.clipboard.writeText(state.logViewer.rawText);
+      toast('Copied logs');
+    });
+    document.getElementById('btnDownloadLogOutput').addEventListener('click', () => {
+      if (state.logViewer.ref) downloadKernelOutput(state.logViewer.ref, state.logViewer.profile);
+    });
+    document.getElementById('btnCloseLogs').addEventListener('click', () => {
+      stopLogAutoRefresh();
+      hidePanel('logViewerPanel');
+    });
+    document.getElementById('chkAutoRefreshLogs').addEventListener('change', (ev) => {
+      if (ev.target.checked) {
+        if (state.logViewer.timer) clearInterval(state.logViewer.timer);
+        state.logViewer.timer = setInterval(() => {
+          if (state.logViewer.ref) {
+            openKernelLogs(state.logViewer.ref, state.logViewer.profile);
+          }
+        }, 15000);
+      } else {
+        stopLogAutoRefresh();
+      }
+    });
+
     document.getElementById('btnAddAccount').addEventListener('click', () => openAccountModal(''));
     document.getElementById('btnRefreshAccounts').addEventListener('click', () => loadProfiles().catch(e => toast(e.message, 'err')));
     document.getElementById('btnAddSecret').addEventListener('click', () => openSecretModal('', '', ''));
@@ -1185,10 +1580,15 @@
     (async function init() {
       if (window.location.hash === '#secrets') {
         switchTab('secrets');
+      } else if (window.location.hash === '#notebooks') {
+        switchTab('notebooks');
       }
       try {
         await loadOverview();
         await Promise.all([loadProfiles(), loadSecrets()]);
+        if (window.location.hash === '#notebooks' && state.nbProfile) {
+          await loadKernels(state.nbProfile);
+        }
       } catch (err) {
         toast(err.message, 'err');
       }

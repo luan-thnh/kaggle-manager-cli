@@ -12,9 +12,15 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from kgm import __version__
+from kgm.kernels import (
+    download_kernel_output,
+    get_kernel_logs,
+    get_kernel_status,
+    list_profile_kernels,
+)
 from kgm.cli import (
     TOKEN_RE,
     ProfileError,
@@ -262,6 +268,51 @@ def _make_handler(session_token: str) -> type[BaseHTTPRequestHandler]:
                         remove_secret(parts[0])
                         self._send_json(HTTPStatus.OK, {"removed": parts[0]})
                         return
+
+                if method == "GET" and path == "/api/kernels":
+                    qs = parse_qs(urlparse(self.path).query)
+                    profile = (qs.get("profile") or [current() or ""])[0].strip()
+                    if not profile:
+                        raise ProfileError("No active profile; select a profile to list notebooks")
+                    raw_size = (qs.get("page_size") or ["15"])[0]
+                    try:
+                        page_size = int(raw_size)
+                    except ValueError as exc:
+                        raise ProfileError("page_size must be an integer") from exc
+                    kernels = list_profile_kernels(profile, page_size=page_size)
+                    self._send_json(HTTPStatus.OK, {"profile": profile, "kernels": kernels})
+                    return
+
+                if method == "POST" and path == "/api/kernels/status":
+                    body = self._read_json_body()
+                    profile = str(body.get("profile") or current() or "").strip()
+                    ref = str(body.get("ref") or "").strip()
+                    if not profile:
+                        raise ProfileError("Missing profile")
+                    self._send_json(HTTPStatus.OK, get_kernel_status(profile, ref))
+                    return
+
+                if method == "POST" and path == "/api/kernels/logs":
+                    body = self._read_json_body()
+                    profile = str(body.get("profile") or current() or "").strip()
+                    ref = str(body.get("ref") or "").strip()
+                    if not profile:
+                        raise ProfileError("Missing profile")
+                    self._send_json(HTTPStatus.OK, get_kernel_logs(profile, ref))
+                    return
+
+                if method == "POST" and path == "/api/kernels/output":
+                    body = self._read_json_body()
+                    profile = str(body.get("profile") or current() or "").strip()
+                    ref = str(body.get("ref") or "").strip()
+                    dest = body.get("path")
+                    if not profile:
+                        raise ProfileError("Missing profile")
+                    self._send_json(
+                        HTTPStatus.OK,
+                        download_kernel_output(profile, ref, str(dest) if dest is not None else None),
+                    )
+                    return
 
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown endpoint: {method} {path}"})
             except ProfileError as exc:

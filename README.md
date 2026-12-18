@@ -112,6 +112,10 @@ with a per-session `X-KGM-Token` header and `Origin` check.
 
 ![Kaggle Accounts UI](docs/assets/ui-accounts.png)
 
+### Notebooks & Live Log Viewer
+
+![Notebooks & Logs UI](docs/assets/ui-notebooks.png)
+
 ### Essential Secret Keys Vault
 
 ![Secret Keys UI](docs/assets/ui-secrets.png)
