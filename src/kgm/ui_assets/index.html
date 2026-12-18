@@ -44,16 +44,10 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    .top-stripe {
-      height: 3px;
-      width: 100%;
-      background: linear-gradient(90deg, #f9c80e, #ffe066 40%, #d9a404 80%, transparent);
-    }
-
     .wrap {
       max-width: 1040px;
       margin: 0 auto;
-      padding: 22px 20px 64px;
+      padding: 26px 20px 64px;
     }
 
     header {
@@ -87,8 +81,8 @@
       align-items: baseline;
       gap: 5px;
     }
-    .wordmark-k { color: var(--accent); }
-    .wordmark-m { color: var(--text); }
+    .wordmark-k { color: var(--text); }
+    .wordmark-m { color: var(--muted); font-weight: 500; }
     .badge {
       display: inline-flex;
       align-items: center;
@@ -102,7 +96,7 @@
       background: var(--surface-2);
       color: var(--muted);
     }
-    .badge.accent { color: var(--accent); background: var(--accent-dim); border-color: rgba(249, 200, 14, 0.35); }
+    .badge.accent { color: var(--text); background: var(--surface-2); border-color: rgba(249, 200, 14, 0.35); }
     .badge.ok { color: #56d364; background: var(--ok-dim); border-color: rgba(46, 160, 67, 0.4); }
     .badge.warn { color: #e3b341; background: var(--warn-dim); border-color: rgba(210, 153, 34, 0.4); }
     .badge.danger { color: #ff7b72; background: var(--danger-dim); border-color: rgba(248, 81, 73, 0.4); }
@@ -157,7 +151,7 @@
     .tab-btn.active {
       background: var(--surface-2);
       color: var(--text);
-      box-shadow: inset 0 0 0 1px rgba(249, 200, 14, 0.35);
+      box-shadow: inset 0 0 0 1px #44444a;
     }
 
     .toolbar {
@@ -189,15 +183,15 @@
     button:hover:not(:disabled) { border-color: #4a4a50; background: #2e2e32; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.primary {
-      background: var(--accent);
+      background: #f1f3f4;
       color: #121212;
-      border-color: var(--accent);
+      border-color: #f1f3f4;
       font-weight: 600;
     }
     button.primary:hover:not(:disabled) {
-      background: #ffd633;
-      border-color: #ffd633;
-      box-shadow: 0 0 14px rgba(249, 200, 14, 0.25);
+      background: #ffffff;
+      border-color: #ffffff;
+      box-shadow: 0 2px 10px rgba(255, 255, 255, 0.12);
     }
     button.danger { color: #ff7b72; border-color: rgba(248, 81, 73, 0.35); background: var(--danger-dim); }
     button.danger:hover:not(:disabled) { background: rgba(248, 81, 73, 0.24); }
@@ -224,9 +218,8 @@
       transition: border-color 0.15s;
     }
     .account-row.active-row {
-      border-color: rgba(249, 200, 14, 0.55);
-      box-shadow: inset 3px 0 0 var(--accent);
-      background: linear-gradient(90deg, rgba(249, 200, 14, 0.08), var(--surface) 42%);
+      border-color: #46464c;
+      background: var(--surface);
     }
     .account-info { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
     .account-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -267,12 +260,12 @@
       font-size: 12px;
     }
     .quota-res { font-weight: 700; font-family: var(--mono); color: var(--text); }
-    .quota-hours { font-family: var(--mono); font-weight: 600; color: var(--accent); }
-    .quota-hours.low { color: #e3b341; }
-    .quota-hours.empty { color: #ff7b72; }
+    .quota-hours { font-family: var(--mono); font-weight: 600; color: var(--text); }
+    .quota-hours.low { color: var(--warn); }
+    .quota-hours.depleted { color: #f28b82; }
     .quota-bar {
       width: 100%;
-      height: 5px;
+      height: 4px;
       border-radius: 999px;
       background: #121212;
       overflow: hidden;
@@ -284,7 +277,7 @@
       transition: width 0.25s ease;
     }
     .quota-bar-fill.low { background: var(--warn); }
-    .quota-bar-fill.empty { background: var(--danger); }
+    .quota-bar-fill.depleted { background: transparent; }
     .quota-meta {
       font-size: 11px;
       font-family: var(--mono);
@@ -350,7 +343,7 @@
     .preset-chip:hover { border-color: var(--accent); color: var(--accent); border-style: solid; }
     .preset-chip.saved { border-style: solid; border-color: rgba(46, 160, 67, 0.4); color: #56d364; }
 
-    .empty {
+    .empty-state {
       text-align: center;
       padding: 36px 20px;
       color: var(--muted);
@@ -358,7 +351,7 @@
       border-radius: var(--radius);
       background: var(--surface);
     }
-    .empty strong { color: var(--text); display: block; margin-bottom: 4px; }
+    .empty-state strong { color: var(--text); display: block; margin-bottom: 4px; }
 
     .hidden { display: none !important; }
 
@@ -456,7 +449,7 @@
       overflow-x: auto;
       white-space: pre-wrap;
       word-break: break-all;
-      color: #ffe58f;
+      color: #e8eaed;
     }
 
     .toast-wrap {
@@ -483,7 +476,6 @@
   </style>
 </head>
 <body>
-  <div class="top-stripe"></div>
   <div class="wrap">
     <header>
       <div class="brand">
@@ -813,14 +805,15 @@
         const rem = parseHours(r.remaining);
         const tot = parseHours(r.total);
         const pct = (rem !== null && tot && tot > 0) ? Math.max(0, Math.min(100, (rem / tot) * 100)) : 0;
-        const tone = rem === 0 ? 'empty' : (pct < 20 ? 'low' : '');
+        const barWidth = rem === 0 ? 0 : pct;
+        const tone = rem === 0 ? 'depleted' : (pct < 20 ? 'low' : '');
         return `
           <div class="quota-chip">
             <div class="quota-chip-head">
               <span class="quota-res">${esc(r.resource)}</span>
               <span class="quota-hours ${tone}">${esc(r.remaining)} / ${esc(r.total)} left</span>
             </div>
-            <div class="quota-bar"><div class="quota-bar-fill ${tone}" style="width:${pct.toFixed(1)}%"></div></div>
+            <div class="quota-bar"><div class="quota-bar-fill ${tone}" style="width:${barWidth.toFixed(1)}%"></div></div>
             <div class="quota-meta">Used: ${esc(r.used)} · Resets: ${esc(r.resets)}</div>
           </div>`;
       }).join('') + '</div>';
@@ -830,7 +823,7 @@
       const container = document.getElementById('accountsList');
       if (!state.profiles.length) {
         container.innerHTML = `
-          <div class="empty">
+          <div class="empty-state">
             <strong>No Kaggle accounts yet</strong>
             Click "+ Add Account" to add a KGAT_ token, legacy kaggle.json, or import a credential file.
           </div>`;
@@ -1056,7 +1049,7 @@
       const container = document.getElementById('secretsList');
       if (!state.secrets.length) {
         container.innerHTML = `
-          <div class="empty" style="border:0;padding:24px;">
+          <div class="empty-state" style="border:0;padding:24px;">
             <strong>No secret keys stored yet</strong>
             Click a quick preset above (GitHub, Hugging Face, W&amp;B, OpenAI, Gemini) or "+ Add Custom Key".
           </div>`;
