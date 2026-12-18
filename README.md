@@ -112,7 +112,11 @@ with a per-session `X-KGM-Token` header and `Origin` check.
 
 ![Kaggle Accounts UI](docs/assets/ui-accounts.png)
 
-### Notebooks & Live Log Viewer
+### Notebooks, Version Picker & Output Preview
+
+Inspect logs (`stdout`/`stderr`), switch between notebook versions (`Latest`,
+`vN`, ...), and preview text or image output files directly in the browser
+without downloading large checkpoints to disk:
 
 ![Notebooks & Logs UI](docs/assets/ui-notebooks.png)
 

@@ -19,7 +19,10 @@ from kgm.kernels import (
     download_kernel_output,
     get_kernel_logs,
     get_kernel_status,
+    get_kernel_versions,
+    list_kernel_output_files,
     list_profile_kernels,
+    preview_kernel_output_file,
 )
 from kgm.cli import (
     TOKEN_RE,
@@ -283,22 +286,54 @@ def _make_handler(session_token: str) -> type[BaseHTTPRequestHandler]:
                     self._send_json(HTTPStatus.OK, {"profile": profile, "kernels": kernels})
                     return
 
-                if method == "POST" and path == "/api/kernels/status":
+                if method == "POST" and path == "/api/kernels/versions":
                     body = self._read_json_body()
                     profile = str(body.get("profile") or current() or "").strip()
                     ref = str(body.get("ref") or "").strip()
                     if not profile:
                         raise ProfileError("Missing profile")
-                    self._send_json(HTTPStatus.OK, get_kernel_status(profile, ref))
+                    self._send_json(HTTPStatus.OK, get_kernel_versions(profile, ref))
+                    return
+
+                if method == "POST" and path == "/api/kernels/status":
+                    body = self._read_json_body()
+                    profile = str(body.get("profile") or current() or "").strip()
+                    ref = str(body.get("ref") or "").strip()
+                    version = body.get("version")
+                    if not profile:
+                        raise ProfileError("Missing profile")
+                    self._send_json(HTTPStatus.OK, get_kernel_status(profile, ref, version))
                     return
 
                 if method == "POST" and path == "/api/kernels/logs":
                     body = self._read_json_body()
                     profile = str(body.get("profile") or current() or "").strip()
                     ref = str(body.get("ref") or "").strip()
+                    version = body.get("version")
                     if not profile:
                         raise ProfileError("Missing profile")
-                    self._send_json(HTTPStatus.OK, get_kernel_logs(profile, ref))
+                    self._send_json(HTTPStatus.OK, get_kernel_logs(profile, ref, version))
+                    return
+
+                if method == "POST" and path == "/api/kernels/files":
+                    body = self._read_json_body()
+                    profile = str(body.get("profile") or current() or "").strip()
+                    ref = str(body.get("ref") or "").strip()
+                    version = body.get("version")
+                    if not profile:
+                        raise ProfileError("Missing profile")
+                    self._send_json(HTTPStatus.OK, list_kernel_output_files(profile, ref, version))
+                    return
+
+                if method == "POST" and path == "/api/kernels/preview":
+                    body = self._read_json_body()
+                    profile = str(body.get("profile") or current() or "").strip()
+                    ref = str(body.get("ref") or "").strip()
+                    filename = str(body.get("filename") or "").strip()
+                    version = body.get("version")
+                    if not profile:
+                        raise ProfileError("Missing profile")
+                    self._send_json(HTTPStatus.OK, preview_kernel_output_file(profile, ref, filename, version))
                     return
 
                 if method == "POST" and path == "/api/kernels/output":
@@ -306,11 +341,12 @@ def _make_handler(session_token: str) -> type[BaseHTTPRequestHandler]:
                     profile = str(body.get("profile") or current() or "").strip()
                     ref = str(body.get("ref") or "").strip()
                     dest = body.get("path")
+                    version = body.get("version")
                     if not profile:
                         raise ProfileError("Missing profile")
                     self._send_json(
                         HTTPStatus.OK,
-                        download_kernel_output(profile, ref, str(dest) if dest is not None else None),
+                        download_kernel_output(profile, ref, str(dest) if dest is not None else None, version),
                     )
                     return
 

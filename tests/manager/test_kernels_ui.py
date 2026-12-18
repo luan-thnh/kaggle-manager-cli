@@ -10,10 +10,14 @@ import pytest
 
 from kgm.cli import ProfileError, save_profile
 from kgm.kernels import (
+    build_kernel_ref,
     download_kernel_output,
     get_kernel_logs,
     get_kernel_status,
+    get_kernel_versions,
+    list_kernel_output_files,
     list_profile_kernels,
+    preview_kernel_output_file,
 )
 from kgm.ui import create_server
 
@@ -146,11 +150,11 @@ def test_ui_kernels_endpoints(tmp_path, ui_server, monkeypatch):
     )
     monkeypatch.setattr(
         "kgm.ui.get_kernel_status",
-        lambda profile, ref: {"profile": profile, "ref": ref, "status": "COMPLETE", "raw": "ok"},
+        lambda profile, ref, version=None: {"profile": profile, "ref": ref, "status": "COMPLETE", "raw": "ok"},
     )
     monkeypatch.setattr(
         "kgm.ui.get_kernel_logs",
-        lambda profile, ref: {
+        lambda profile, ref, version=None: {
             "profile": profile,
             "ref": ref,
             "entries": [{"stream": "stdout", "time": 2.5, "data": "hello\n"}],
@@ -159,7 +163,7 @@ def test_ui_kernels_endpoints(tmp_path, ui_server, monkeypatch):
     )
     monkeypatch.setattr(
         "kgm.ui.download_kernel_output",
-        lambda profile, ref, dest=None: {"profile": profile, "ref": ref, "path": "/tmp/out", "files": ["a.csv"], "output": ""},
+        lambda profile, ref, dest=None, version=None: {"profile": profile, "ref": ref, "path": "/tmp/out", "files": ["a.csv"], "output": ""},
     )
 
     st, listed = _req(base_url, "/api/kernels?profile=lab&page_size=10", token=token)
@@ -173,3 +177,131 @@ def test_ui_kernels_endpoints(tmp_path, ui_server, monkeypatch):
 
     st, out_res = _req(base_url, "/api/kernels/output", method="POST", token=token, body={"profile": "lab", "ref": "luanthnh/demo"})
     assert st == 200 and out_res["files"] == ["a.csv"]
+
+
+def test_build_kernel_ref_and_versions(tmp_path, monkeypatch):
+    _add_lab(tmp_path)
+    assert build_kernel_ref("luanthnh/demo") == "luanthnh/demo"
+    assert build_kernel_ref("luanthnh/demo", "latest") == "luanthnh/demo"
+    assert build_kernel_ref("luanthnh/demo", 3) == "luanthnh/demo/3"
+    assert build_kernel_ref("luanthnh/demo/2", 5) == "luanthnh/demo/5"
+    with pytest.raises(ProfileError, match="Invalid notebook version"):
+        build_kernel_ref("luanthnh/demo", "abc")
+
+    monkeypatch.setattr(
+        "kgm.kernels.subprocess.run",
+        lambda cmd, **kw: subprocess.CompletedProcess(
+            cmd,
+            0,
+            stdout=json.dumps({"profile": "lab", "ref": "luanthnh/demo", "latest_version": 3, "versions": [3, 2, 1]}),
+            stderr="",
+        ),
+    )
+    vers = get_kernel_versions("lab", "luanthnh/demo")
+    assert vers["latest_version"] == 3
+    assert vers["versions"] == [3, 2, 1]
+
+
+def test_list_and_preview_kernel_outputs(tmp_path, monkeypatch):
+    _add_lab(tmp_path)
+    files_payload = [
+        {"name": "result.txt", "size": 108, "creationDate": "2026-12-18"},
+        {"name": "loss_curve.png", "size": 20480, "creationDate": "2026-12-18"},
+        {"name": "model_best.pt", "size": 50000000, "creationDate": "2026-12-18"},
+    ]
+    monkeypatch.setattr(
+        "kgm.kernels.subprocess.run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(files_payload), stderr=""),
+    )
+    listed = list_kernel_output_files("lab", "luanthnh/demo", version=2)
+    assert listed["ref"] == "luanthnh/demo/2"
+    by_name = {f["name"]: f for f in listed["files"]}
+    assert by_name["result.txt"]["kind"] == "text" and by_name["result.txt"]["previewable"] is True
+    assert by_name["loss_curve.png"]["kind"] == "image" and by_name["loss_curve.png"]["previewable"] is True
+    assert by_name["model_best.pt"]["kind"] == "binary" and by_name["model_best.pt"]["previewable"] is False
+
+    # Binary files short-circuit without spawning a worker
+    bin_res = preview_kernel_output_file("lab", "luanthnh/demo", "model_best.pt")
+    assert bin_res["kind"] == "binary"
+
+    # Text preview streams via worker
+    monkeypatch.setattr(
+        "kgm.kernels.subprocess.run",
+        lambda cmd, **kw: subprocess.CompletedProcess(
+            cmd,
+            0,
+            stdout=json.dumps(
+                {
+                    "profile": "lab",
+                    "ref": "luanthnh/demo/2",
+                    "filename": "result.txt",
+                    "kind": "text",
+                    "content": "accuracy=0.95\n",
+                    "truncated": False,
+                    "bytes_read": 14,
+                }
+            ),
+            stderr="",
+        ),
+    )
+    txt_res = preview_kernel_output_file("lab", "luanthnh/demo", "result.txt", version=2)
+    assert txt_res["kind"] == "text" and "accuracy=0.95" in txt_res["content"]
+
+    # Handles Next Page Token prefix from upstream `kernels files --format json`
+    monkeypatch.setattr(
+        "kgm.kernels.subprocess.run",
+        lambda cmd, **kw: subprocess.CompletedProcess(
+            cmd,
+            0,
+            stdout='Next Page Token = abc123==\n[{"name": "result.txt", "size": 10, "creationDate": "2026-12-18"}]\n',
+            stderr="",
+        ),
+    )
+    paged = list_kernel_output_files("lab", "luanthnh/demo")
+    assert paged["has_more"] is True
+    assert paged["files"][0]["name"] == "result.txt"
+
+
+def test_ui_version_and_preview_endpoints(tmp_path, ui_server, monkeypatch):
+    _add_lab(tmp_path)
+    base_url, token = ui_server
+
+    monkeypatch.setattr(
+        "kgm.ui.get_kernel_versions",
+        lambda profile, ref: {"profile": profile, "ref": ref, "latest_version": 4, "versions": [4, 3, 2, 1]},
+    )
+    monkeypatch.setattr(
+        "kgm.ui.list_kernel_output_files",
+        lambda profile, ref, version=None: {
+            "profile": profile,
+            "ref": f"{ref}/{version}" if version else ref,
+            "files": [{"name": "metrics.json", "size": 42, "creationDate": "2026-12-18", "kind": "text", "previewable": True}],
+        },
+    )
+    monkeypatch.setattr(
+        "kgm.ui.preview_kernel_output_file",
+        lambda profile, ref, filename, version=None: {
+            "profile": profile,
+            "ref": f"{ref}/{version}" if version else ref,
+            "filename": filename,
+            "kind": "text",
+            "content": '{"dice": 0.91}',
+            "truncated": False,
+            "bytes_read": 14,
+        },
+    )
+
+    st, ver_res = _req(base_url, "/api/kernels/versions", method="POST", token=token, body={"profile": "lab", "ref": "luanthnh/demo"})
+    assert st == 200 and ver_res["versions"] == [4, 3, 2, 1]
+
+    st, files_res = _req(base_url, "/api/kernels/files", method="POST", token=token, body={"profile": "lab", "ref": "luanthnh/demo", "version": 3})
+    assert st == 200 and files_res["ref"] == "luanthnh/demo/3"
+
+    st, prev_res = _req(
+        base_url,
+        "/api/kernels/preview",
+        method="POST",
+        token=token,
+        body={"profile": "lab", "ref": "luanthnh/demo", "filename": "metrics.json", "version": 3},
+    )
+    assert st == 200 and prev_res["content"] == '{"dice": 0.91}'

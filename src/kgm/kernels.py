@@ -2,16 +2,39 @@
 
 from __future__ import annotations
 
+import base64
 import json
+import mimetypes
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-from kgm.cli import ProfileError, load_profile
+from kgm.cli import ProfileError, configure, load_profile
 
-KERNEL_REF_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
+KERNEL_REF_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+(?:/[1-9][0-9]*)?$")
 _STATUS_RE = re.compile(r"KernelWorkerStatus\.([A-Z_]+)")
+
+_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
+_TEXT_EXTS = {
+    ".txt",
+    ".csv",
+    ".tsv",
+    ".json",
+    ".jsonl",
+    ".md",
+    ".log",
+    ".yaml",
+    ".yml",
+    ".py",
+    ".html",
+    ".xml",
+    ".cfg",
+    ".ini",
+    ".sh",
+}
+_TEXT_PREVIEW_LIMIT = 150 * 1024
+_IMAGE_PREVIEW_LIMIT = 2 * 1024 * 1024
 
 
 def _validate_ref(ref: str) -> str:
@@ -19,6 +42,34 @@ def _validate_ref(ref: str) -> str:
     if not KERNEL_REF_RE.fullmatch(cleaned):
         raise ProfileError(f"Invalid notebook ref: {ref!r} (expected owner/notebook-slug)")
     return cleaned
+
+
+def _base_ref(ref: str) -> str:
+    cleaned = _validate_ref(ref)
+    parts = cleaned.split("/")
+    return f"{parts[0]}/{parts[1]}"
+
+
+def build_kernel_ref(ref: str, version: int | str | None = None) -> str:
+    """Return ``owner/slug`` or ``owner/slug/version`` after validating both parts."""
+    cleaned = _validate_ref(ref)
+    if version is None:
+        return cleaned
+    ver_str = str(version).strip()
+    if not ver_str or ver_str.lower() == "latest":
+        return _base_ref(cleaned)
+    if not ver_str.isdigit() or int(ver_str) < 1:
+        raise ProfileError(f"Invalid notebook version: {version!r}")
+    return f"{_base_ref(cleaned)}/{int(ver_str)}"
+
+
+def _classify_filename(filename: str) -> str:
+    ext = Path(filename).suffix.lower()
+    if ext in _IMAGE_EXTS:
+        return "image"
+    if ext in _TEXT_EXTS:
+        return "text"
+    return "binary"
 
 
 def _run_kgm(profile: str, cmd_args: list[str], *, timeout: int = 60) -> subprocess.CompletedProcess[str]:
@@ -30,9 +81,44 @@ def _run_kgm(profile: str, cmd_args: list[str], *, timeout: int = 60) -> subproc
         raise ProfileError(f"Command timed out after {timeout}s") from exc
 
 
+def _run_worker(args: list[str], *, timeout: int = 60) -> dict:
+    command = [sys.executable, "-m", "kgm.kernels", *args]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise ProfileError(f"Command timed out after {timeout}s") from exc
+    if result.returncode != 0:
+        lines = (result.stderr or result.stdout or "").strip().splitlines()
+        raise ProfileError(lines[-1] if lines else "Kernel helper failed")
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise ProfileError("Unexpected output from kernel helper") from exc
+
+
 def _failure_detail(result: subprocess.CompletedProcess[str], fallback: str) -> str:
     lines = (result.stderr or result.stdout or "").strip().splitlines()
     return lines[-1] if lines else fallback
+
+
+def _extract_json_array(raw: str, error_label: str) -> tuple[list, str | None]:
+    """Parse a JSON array from CLI output that may start with ``Next Page Token = ...``."""
+    text = raw.strip()
+    next_token: str | None = None
+    if text.startswith("Next Page Token ="):
+        first_line, _, rest = text.partition("\n")
+        next_token = first_line.split("=", 1)[1].strip() or None
+        text = rest.strip()
+    bracket = text.find("[")
+    if bracket > 0:
+        text = text[bracket:]
+    try:
+        items = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ProfileError(error_label) from exc
+    if not isinstance(items, list):
+        return [], next_token
+    return items, next_token
 
 
 def list_profile_kernels(profile: str, page_size: int = 15) -> list[dict]:
@@ -48,12 +134,7 @@ def list_profile_kernels(profile: str, page_size: int = 15) -> list[dict]:
     raw = result.stdout.strip()
     if not raw or raw.lower().startswith("no kernels found"):
         return []
-    try:
-        items = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise ProfileError("Unexpected response from kernels list") from exc
-    if not isinstance(items, list):
-        return []
+    items, _next_token = _extract_json_array(raw, "Unexpected response from kernels list")
     kernels: list[dict] = []
     for item in items:
         if not isinstance(item, dict):
@@ -74,9 +155,16 @@ def list_profile_kernels(profile: str, page_size: int = 15) -> list[dict]:
     return kernels
 
 
-def get_kernel_status(profile: str, ref: str) -> dict:
-    """Return normalized worker status for ``ref``."""
-    cleaned_ref = _validate_ref(ref)
+def get_kernel_versions(profile: str, ref: str) -> dict:
+    """Return available version numbers (latest..1, capped at 50) for ``ref``."""
+    load_profile(profile)
+    base = _base_ref(ref)
+    return _run_worker(["_versions", profile, base], timeout=45)
+
+
+def get_kernel_status(profile: str, ref: str, version: int | str | None = None) -> dict:
+    """Return normalized worker status for ``ref`` (optionally for a specific version)."""
+    cleaned_ref = build_kernel_ref(ref, version)
     result = _run_kgm(profile, ["kernels", "status", cleaned_ref], timeout=45)
     if result.returncode != 0:
         raise ProfileError(_failure_detail(result, f"Failed to check status for {cleaned_ref}"))
@@ -91,9 +179,9 @@ def get_kernel_status(profile: str, ref: str) -> dict:
     }
 
 
-def get_kernel_logs(profile: str, ref: str) -> dict:
-    """Fetch and parse execution logs (stdout/stderr) for ``ref``."""
-    cleaned_ref = _validate_ref(ref)
+def get_kernel_logs(profile: str, ref: str, version: int | str | None = None) -> dict:
+    """Fetch and parse execution logs (stdout/stderr) for ``ref`` (optionally versioned)."""
+    cleaned_ref = build_kernel_ref(ref, version)
     result = _run_kgm(profile, ["kernels", "logs", cleaned_ref], timeout=60)
     if result.returncode != 0:
         raise ProfileError(_failure_detail(result, f"Failed to fetch logs for {cleaned_ref}"))
@@ -130,9 +218,69 @@ def get_kernel_logs(profile: str, ref: str) -> dict:
     }
 
 
-def download_kernel_output(profile: str, ref: str, dest: str | None = None) -> dict:
+def list_kernel_output_files(profile: str, ref: str, version: int | str | None = None) -> dict:
+    """List output files of ``ref`` without downloading any file contents."""
+    cleaned_ref = build_kernel_ref(ref, version)
+    result = _run_kgm(profile, ["kernels", "files", cleaned_ref, "--page-size", "100", "--format", "json"], timeout=60)
+    if result.returncode != 0:
+        raise ProfileError(_failure_detail(result, f"Failed to list output files for {cleaned_ref}"))
+    raw = result.stdout.strip()
+    if not raw or raw.lower().startswith("no files found"):
+        return {"profile": profile, "ref": cleaned_ref, "files": [], "has_more": False}
+    items, next_token = _extract_json_array(raw, "Unexpected response from kernels files")
+
+    files: list[dict] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "")
+        if not name:
+            continue
+        kind = _classify_filename(name)
+        files.append(
+            {
+                "name": name,
+                "size": item.get("size"),
+                "creationDate": str(item.get("creationDate") or ""),
+                "kind": kind,
+                "previewable": kind != "binary",
+            }
+        )
+    return {"profile": profile, "ref": cleaned_ref, "files": files, "has_more": bool(next_token)}
+
+
+def preview_kernel_output_file(
+    profile: str,
+    ref: str,
+    filename: str,
+    version: int | str | None = None,
+) -> dict:
+    """Stream-preview a single output file in memory (zero files written to disk)."""
+    load_profile(profile)
+    cleaned_ref = build_kernel_ref(ref, version)
+    cleaned_name = filename.strip()
+    if not cleaned_name or ".." in Path(cleaned_name).parts:
+        raise ProfileError(f"Invalid output filename: {filename!r}")
+    kind = _classify_filename(cleaned_name)
+    if kind == "binary":
+        return {
+            "profile": profile,
+            "ref": cleaned_ref,
+            "filename": cleaned_name,
+            "kind": "binary",
+            "message": "Binary file cannot be previewed in browser.",
+        }
+    return _run_worker(["_preview", profile, cleaned_ref, cleaned_name], timeout=60)
+
+
+def download_kernel_output(
+    profile: str,
+    ref: str,
+    dest: str | None = None,
+    version: int | str | None = None,
+) -> dict:
     """Download output artifacts of ``ref`` into ``dest`` (or ``~/kaggle-outputs/<slug>``)."""
-    cleaned_ref = _validate_ref(ref)
+    cleaned_ref = build_kernel_ref(ref, version)
     out_dir = (
         Path(dest).expanduser().resolve()
         if dest and dest.strip()
@@ -155,3 +303,129 @@ def download_kernel_output(profile: str, ref: str, dest: str | None = None) -> d
         "files": files,
         "output": result.stdout.strip(),
     }
+
+
+def _worker_versions(profile: str, base_ref: str) -> dict:
+    configure(profile)
+    from kaggle.api.kaggle_api_extended import KaggleApi
+    from kagglesdk.kernels.types.kernels_api_service import ApiGetKernelRequest
+
+    api = KaggleApi()
+    api.authenticate()
+    owner, slug = base_ref.split("/", 1)
+    with api.build_kaggle_client() as client:
+        req = ApiGetKernelRequest()
+        req.user_name = owner
+        req.kernel_slug = slug
+        resp = client.kernels.kernels_api_client.get_kernel(req)
+    latest = int(getattr(resp.metadata, "current_version_number", 0) or 0)
+    versions = list(range(latest, max(0, latest - 50), -1)) if latest > 0 else []
+    return {
+        "profile": profile,
+        "ref": base_ref,
+        "latest_version": latest,
+        "versions": versions,
+    }
+
+
+def _worker_preview(profile: str, versioned_ref: str, filename: str) -> dict:
+    import requests
+
+    configure(profile)
+    from kaggle.api.kaggle_api_extended import KaggleApi
+    from kagglesdk.kernels.types.kernels_api_service import ApiListKernelSessionOutputRequest
+
+    api = KaggleApi()
+    api.authenticate()
+    owner, slug, ver = api.parse_kernel_string(versioned_ref)
+
+    target_url: str | None = None
+    page_token: str | None = None
+    with api.build_kaggle_client() as client:
+        while True:
+            req = ApiListKernelSessionOutputRequest()
+            req.user_name = owner
+            req.kernel_slug = slug
+            if ver:
+                req.version_label = api._kernel_version_label(ver)
+            api._set_paging(req, 100, page_token)
+            resp = client.kernels.kernels_api_client.list_kernel_session_output(req)
+            for item in resp.files or []:
+                if getattr(item, "file_name", None) == filename:
+                    target_url = getattr(item, "url", None)
+                    break
+            if target_url or not getattr(resp, "nextPageToken", None):
+                break
+            page_token = resp.nextPageToken
+
+    if not target_url:
+        raise ProfileError(f"Output file {filename!r} not found in {versioned_ref}")
+
+    kind = _classify_filename(filename)
+    limit = _IMAGE_PREVIEW_LIMIT if kind == "image" else _TEXT_PREVIEW_LIMIT
+    buf = bytearray()
+    truncated = False
+    with requests.get(target_url, stream=True, timeout=30) as resp:
+        resp.raise_for_status()
+        for chunk in resp.iter_content(chunk_size=16384):
+            if not chunk:
+                continue
+            remaining = limit - len(buf)
+            if remaining <= 0:
+                truncated = True
+                break
+            if len(chunk) > remaining:
+                buf.extend(chunk[:remaining])
+                truncated = True
+                break
+            buf.extend(chunk)
+
+    if kind == "image":
+        if truncated:
+            return {
+                "profile": profile,
+                "ref": versioned_ref,
+                "filename": filename,
+                "kind": "too_large",
+                "message": "Image exceeds 2 MB preview limit.",
+            }
+        mime, _ = mimetypes.guess_type(filename)
+        resolved_mime = mime or "image/png"
+        b64 = base64.b64encode(bytes(buf)).decode("ascii")
+        return {
+            "profile": profile,
+            "ref": versioned_ref,
+            "filename": filename,
+            "kind": "image",
+            "mime": resolved_mime,
+            "data_url": f"data:{resolved_mime};base64,{b64}",
+        }
+
+    return {
+        "profile": profile,
+        "ref": versioned_ref,
+        "filename": filename,
+        "kind": "text",
+        "content": bytes(buf).decode("utf-8", errors="replace"),
+        "truncated": truncated,
+        "bytes_read": len(buf),
+    }
+
+
+def _main(argv: list[str]) -> int:
+    if len(argv) == 3 and argv[0] == "_versions":
+        print(json.dumps(_worker_versions(argv[1], argv[2])))
+        return 0
+    if len(argv) == 4 and argv[0] == "_preview":
+        print(json.dumps(_worker_preview(argv[1], argv[2], argv[3])))
+        return 0
+    print("Invalid kgm.kernels invocation", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":  # pragma: no cover
+    try:
+        raise SystemExit(_main(sys.argv[1:]))
+    except Exception as exc:
+        print(str(exc), file=sys.stderr)
+        raise SystemExit(1)

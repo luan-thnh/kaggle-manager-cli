@@ -45,7 +45,7 @@
     }
 
     .wrap {
-      max-width: 1040px;
+      max-width: 1240px;
       margin: 0 auto;
       padding: 26px 20px 64px;
     }
@@ -531,11 +531,78 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 12px;
-      max-height: 440px;
+      min-height: 340px;
+      max-height: calc(100vh - 350px);
       overflow-y: auto;
       font-family: var(--mono);
       font-size: 12px;
       line-height: 1.55;
+    }
+    .nb-split {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .nb-list-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: calc(100vh - 230px);
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .nb-item {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .nb-item:hover { border-color: #4a4a50; background: #202023; }
+    .nb-item.selected { border-color: #5a5a62; background: #252528; }
+    .nb-item-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+    }
+    .nb-item-title {
+      font-weight: 600;
+      font-size: 13px;
+      font-family: var(--mono);
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .nb-item-meta {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .nb-detail-col {
+      position: sticky;
+      top: 16px;
+      min-width: 0;
+    }
+    .nb-detail-col .panel { margin-top: 0; }
+    @media (max-width: 900px) {
+      .nb-split { grid-template-columns: 1fr; }
+      .nb-list-col { max-height: 300px; }
+      .nb-detail-col { position: static; }
     }
     .log-line {
       display: flex;
@@ -557,6 +624,48 @@
     .log-stream.stderr { color: #9aa0a6; background: #1b1b1d; }
     .log-data.stdout { color: #f1f3f4; }
     .log-data.stderr { color: #9aa0a6; }
+    .preview-box {
+      margin-top: 12px;
+      background: #0d0d0e;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .preview-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .preview-text {
+      margin: 0;
+      padding: 12px;
+      max-height: 360px;
+      overflow: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+      color: #e8eaed;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .preview-img-wrap {
+      padding: 12px;
+      text-align: center;
+      background: #0d0d0e;
+    }
+    .preview-img-wrap img {
+      max-width: 100%;
+      max-height: 440px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
   </style>
 </head>
 <body>
@@ -656,36 +765,55 @@
         </div>
         <div class="btn-row">
           <input id="nbManualRef" class="control" placeholder="owner/notebook-slug" autocomplete="off" />
-          <button id="btnOpenManualLogs" type="button">View Logs</button>
+          <button id="btnOpenManualLogs" type="button">Inspect</button>
         </div>
       </div>
 
-      <div id="notebooksList" class="stack"></div>
+      <div class="nb-split">
+        <div id="notebooksList" class="nb-list-col"></div>
 
-      <div id="logViewerPanel" class="panel hidden">
-        <div class="panel-head">
-          <div class="btn-row">
-            <span id="logViewerTitle" style="text-transform:none;font-family:var(--mono);color:var(--text)">Logs</span>
-            <span id="logStatusBadge" class="badge">...</span>
+        <div id="logViewerPanel" class="nb-detail-col">
+          <div id="inspectorEmpty" class="empty-state">
+            <strong>Select a notebook on the left</strong>
+            Click any notebook to inspect its versions, live stdout/stderr logs, and output previews.
           </div>
-          <div class="log-controls">
-            <div class="filter-pills" role="group" aria-label="Stream filter">
-              <button type="button" class="active" data-stream="all" onclick="setLogFilter('all')">All</button>
-              <button type="button" data-stream="stdout" onclick="setLogFilter('stdout')">stdout</button>
-              <button type="button" data-stream="stderr" onclick="setLogFilter('stderr')">stderr</button>
+          <div id="inspectorContent" class="panel hidden">
+            <div class="panel-head">
+              <div class="btn-row">
+                <span id="logViewerTitle" style="text-transform:none;font-family:var(--mono);color:var(--text)">Inspector</span>
+                <select id="nbVersionSelect" class="control" aria-label="Notebook version" style="padding:3px 10px;font-size:11px">
+                  <option value="latest">Latest</option>
+                </select>
+                <span id="logStatusBadge" class="badge">...</span>
+              </div>
+              <div class="log-controls">
+                <div class="filter-pills" role="group" aria-label="Inspector view">
+                  <button id="btnSubViewLogs" type="button" class="active" onclick="setInspectorView('logs')">Logs</button>
+                  <button id="btnSubViewOutputs" type="button" onclick="setInspectorView('outputs')">Outputs <span id="outputsCount">0</span></button>
+                </div>
+                <div id="logStreamFilterPills" class="filter-pills" role="group" aria-label="Stream filter">
+                  <button type="button" class="active" data-stream="all" onclick="setLogFilter('all')">All</button>
+                  <button type="button" data-stream="stdout" onclick="setLogFilter('stdout')">stdout</button>
+                  <button type="button" data-stream="stderr" onclick="setLogFilter('stderr')">stderr</button>
+                </div>
+                <label id="logAutoWrap" class="checkbox-row" style="font-size:12px;text-transform:none;letter-spacing:0">
+                  <input id="chkAutoRefreshLogs" type="checkbox" />
+                  <span>Auto (15s)</span>
+                </label>
+                <button id="btnRefreshLogs" class="sm" type="button">Refresh</button>
+                <button id="btnCopyLogs" class="sm" type="button">Copy</button>
+                <button id="btnDownloadLogOutput" class="sm" type="button" title="Save files to ~/kaggle-outputs">Download</button>
+                <a id="nbKaggleLink" class="btn-link" href="#" target="_blank" rel="noopener noreferrer">Kaggle ↗</a>
+              </div>
             </div>
-            <label class="checkbox-row" style="font-size:12px;text-transform:none;letter-spacing:0">
-              <input id="chkAutoRefreshLogs" type="checkbox" />
-              <span>Auto (15s)</span>
-            </label>
-            <button id="btnRefreshLogs" class="sm" type="button">Refresh</button>
-            <button id="btnCopyLogs" class="sm" type="button">Copy</button>
-            <button id="btnDownloadLogOutput" class="sm" type="button">Download</button>
-            <button id="btnCloseLogs" class="sm" type="button">Close</button>
+            <div class="panel-body">
+              <div id="logTerminal" class="log-terminal"></div>
+              <div id="outputsView" class="hidden">
+                <div id="outputsFileList"></div>
+                <div id="outputPreviewBox" class="preview-box hidden"></div>
+              </div>
+            </div>
           </div>
-        </div>
-        <div class="panel-body">
-          <div id="logTerminal" class="log-terminal"></div>
         </div>
       </div>
     </section>
@@ -831,7 +959,20 @@
       kernels: [],
       kernelStatuses: {},
       nbProfile: null,
-      logViewer: { ref: null, profile: null, status: null, entries: [], rawText: '', filter: 'all', timer: null },
+      logViewer: {
+        ref: null,
+        profile: null,
+        version: 'latest',
+        versions: [],
+        subView: 'logs',
+        status: null,
+        entries: [],
+        rawText: '',
+        filter: 'all',
+        files: [],
+        preview: null,
+        timer: null,
+      },
       accountMode: 'token',
       revealed: {},
       confirmCb: null,
@@ -1400,24 +1541,16 @@
       container.innerHTML = state.kernels.map(k => {
         const st = state.kernelStatuses[k.ref];
         const when = k.lastRunTime ? k.lastRunTime.replace('T', ' ').slice(0, 16) + ' UTC' : 'never run';
+        const isSelected = state.logViewer.ref === k.ref;
         return `
-          <div class="account-row">
-            <div class="account-top">
-              <div class="account-info">
-                <div class="account-title">
-                  <span class="account-name">${esc(k.title)}</span>
-                  ${statusBadgeHtml(st)}
-                </div>
-                <div class="account-sub">${esc(k.ref)} · Last run: ${esc(when)}</div>
-              </div>
-              <div class="btn-row">
-                <button class="sm" type="button" onclick="checkKernelStatus('${esc(k.ref)}')">Status</button>
-                <button class="sm primary" type="button" onclick="openKernelLogs('${esc(k.ref)}')">Logs</button>
-                <button class="sm" type="button" onclick="downloadKernelOutput('${esc(k.ref)}')">Download</button>
-                <a class="btn-link" href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">Kaggle ↗</a>
-              </div>
+          <button type="button" class="nb-item ${isSelected ? 'selected' : ''}" onclick="openKernelLogs('${esc(k.ref)}')">
+            <div class="nb-item-head">
+              <span class="nb-item-title">${esc(k.title)}</span>
+              ${statusBadgeHtml(st)}
             </div>
-          </div>`;
+            <div class="nb-item-meta">${esc(k.ref)}</div>
+            <div class="nb-item-meta">Last run: ${esc(when)}</div>
+          </button>`;
       }).join('');
     }
 
@@ -1481,48 +1614,209 @@
       term.scrollTop = term.scrollHeight;
     }
 
-    async function openKernelLogs(ref, profile = state.nbProfile) {
+    function renderVersionSelect(versions, selected) {
+      const sel = document.getElementById('nbVersionSelect');
+      const opts = ['<option value="latest">Latest</option>'];
+      for (const v of (versions || [])) {
+        opts.push(`<option value="${esc(String(v))}" ${String(selected) === String(v) ? 'selected' : ''}>v${esc(String(v))}</option>`);
+      }
+      sel.innerHTML = opts.join('');
+    }
+
+    function setInspectorView(view) {
+      state.logViewer.subView = view;
+      const isLogs = view === 'logs';
+      document.getElementById('btnSubViewLogs').classList.toggle('active', isLogs);
+      document.getElementById('btnSubViewOutputs').classList.toggle('active', !isLogs);
+      document.getElementById('logStreamFilterPills').classList.toggle('hidden', !isLogs);
+      document.getElementById('logAutoWrap').classList.toggle('hidden', !isLogs);
+      document.getElementById('btnCopyLogs').classList.toggle('hidden', !isLogs);
+      document.getElementById('logTerminal').classList.toggle('hidden', !isLogs);
+      document.getElementById('outputsView').classList.toggle('hidden', isLogs);
+    }
+
+    function formatFileSize(bytes) {
+      const n = Number(bytes);
+      if (!Number.isFinite(n) || n < 0) return '-';
+      if (n < 1024) return `${n} B`;
+      if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+      return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function renderOutputFiles() {
+      const files = state.logViewer.files || [];
+      document.getElementById('outputsCount').textContent = String(files.length);
+      const listEl = document.getElementById('outputsFileList');
+      if (!files.length) {
+        listEl.innerHTML = '<div style="color:var(--muted);padding:8px 0">No output files for this version.</div>';
+        return;
+      }
+      listEl.innerHTML = `<table>
+        <thead><tr><th>File</th><th>Size</th><th>Created</th><th style="text-align:right">View</th></tr></thead>
+        <tbody>
+          ${files.map(f => `<tr>
+            <td class="mono">${esc(f.name)}</td>
+            <td class="mono">${esc(formatFileSize(f.size))}</td>
+            <td class="mono" style="font-size:11px;color:var(--muted)">${esc(f.creationDate || '-')}</td>
+            <td style="text-align:right">
+              ${f.previewable
+                ? `<button class="sm" type="button" onclick="previewOutputFile('${esc(f.name)}')">Preview</button>`
+                : '<span class="badge">Binary</span>'}
+            </td>
+          </tr>`).join('')}
+        </tbody>
+      </table>`;
+    }
+
+    function renderOutputPreview() {
+      const box = document.getElementById('outputPreviewBox');
+      const p = state.logViewer.preview;
+      if (!p) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      if (p.loading) {
+        box.innerHTML = `<div class="preview-head"><span>${esc(p.filename)}</span></div><div style="padding:12px;color:var(--muted)">Streaming preview (in memory, nothing saved to disk)...</div>`;
+        return;
+      }
+      if (p.kind === 'image') {
+        box.innerHTML = `
+          <div class="preview-head">
+            <span>${esc(p.filename)}</span>
+            <button class="sm" type="button" onclick="closeOutputPreview()">Close</button>
+          </div>
+          <div class="preview-img-wrap"><img src="${esc(p.data_url)}" alt="${esc(p.filename)}" /></div>`;
+        return;
+      }
+      if (p.kind === 'text') {
+        const truncBadge = p.truncated ? '<span class="badge warn">Truncated to first 150 KB</span>' : '';
+        box.innerHTML = `
+          <div class="preview-head">
+            <div class="btn-row"><span>${esc(p.filename)}</span>${truncBadge}</div>
+            <div class="btn-row">
+              <button class="sm" type="button" onclick="copyPreviewText()">Copy</button>
+              <button class="sm" type="button" onclick="closeOutputPreview()">Close</button>
+            </div>
+          </div>
+          <pre class="preview-text">${esc(p.content)}</pre>`;
+        return;
+      }
+      box.innerHTML = `
+        <div class="preview-head">
+          <span>${esc(p.filename)}</span>
+          <button class="sm" type="button" onclick="closeOutputPreview()">Close</button>
+        </div>
+        <div style="padding:12px;color:var(--muted)">${esc(p.message || 'Cannot preview file.')}</div>`;
+    }
+
+    function closeOutputPreview() {
+      state.logViewer.preview = null;
+      renderOutputPreview();
+    }
+
+    async function copyPreviewText() {
+      const p = state.logViewer.preview;
+      if (p && p.kind === 'text') {
+        await navigator.clipboard.writeText(p.content);
+        toast(`Copied ${p.filename}`);
+      }
+    }
+
+    async function previewOutputFile(filename) {
+      const { profile, ref, version } = state.logViewer;
+      state.logViewer.preview = { loading: true, filename };
+      renderOutputPreview();
+      try {
+        const res = await api('/api/kernels/preview', {
+          method: 'POST',
+          body: { profile, ref, filename, version: version === 'latest' ? null : version },
+        });
+        state.logViewer.preview = res;
+        renderOutputPreview();
+      } catch (err) {
+        state.logViewer.preview = { kind: 'error', filename, message: err.message };
+        renderOutputPreview();
+        toast(err.message, 'err');
+      }
+    }
+
+    async function loadVersionInspectorData() {
+      const { profile, ref, version } = state.logViewer;
+      const verArg = version === 'latest' ? null : version;
+      document.getElementById('logTerminal').innerHTML = '<div style="color:var(--muted)">Fetching logs...</div>';
+      const [stRes, logRes, filesRes] = await Promise.all([
+        api('/api/kernels/status', { method: 'POST', body: { profile, ref, version: verArg } }),
+        api('/api/kernels/logs', { method: 'POST', body: { profile, ref, version: verArg } }),
+        api('/api/kernels/files', { method: 'POST', body: { profile, ref, version: verArg } }),
+      ]);
+      state.kernelStatuses[ref] = stRes.status;
+      state.logViewer.status = stRes.status;
+      state.logViewer.entries = logRes.entries || [];
+      state.logViewer.rawText = logRes.raw_text || '';
+      state.logViewer.files = filesRes.files || [];
+      updateLogStatusBadge(stRes.status);
+      renderKernels();
+      renderLogEntries();
+      renderOutputFiles();
+      if (stRes.status === 'COMPLETE' || stRes.status === 'ERROR') {
+        stopLogAutoRefresh();
+      }
+    }
+
+    async function openKernelLogs(ref, profile = state.nbProfile, keepVersion = false) {
       if (!profile) {
         toast('Select a profile first', 'err');
         return;
       }
+      const isNewKernel = state.logViewer.ref !== ref || state.logViewer.profile !== profile;
       state.logViewer.ref = ref;
       state.logViewer.profile = profile;
+      if (!keepVersion || isNewKernel) {
+        state.logViewer.version = 'latest';
+        state.logViewer.preview = null;
+        renderOutputPreview();
+      }
       document.getElementById('logViewerTitle').textContent = `${ref} (${profile})`;
-      document.getElementById('logViewerPanel').classList.remove('hidden');
-      document.getElementById('logTerminal').innerHTML = '<div style="color:var(--muted)">Fetching logs...</div>';
+      const kaggleHref = `https://www.kaggle.com/code/${ref.split('/').slice(0, 2).join('/')}`;
+      document.getElementById('nbKaggleLink').href = kaggleHref;
+      document.getElementById('inspectorEmpty').classList.add('hidden');
+      document.getElementById('inspectorContent').classList.remove('hidden');
       try {
-        const [stRes, logRes] = await Promise.all([
-          api('/api/kernels/status', { method: 'POST', body: { profile, ref } }),
-          api('/api/kernels/logs', { method: 'POST', body: { profile, ref } }),
-        ]);
-        state.kernelStatuses[ref] = stRes.status;
-        state.logViewer.status = stRes.status;
-        state.logViewer.entries = logRes.entries || [];
-        state.logViewer.rawText = logRes.raw_text || '';
-        updateLogStatusBadge(stRes.status);
-        renderKernels();
-        renderLogEntries();
-        if (stRes.status === 'COMPLETE' || stRes.status === 'ERROR') {
-          stopLogAutoRefresh();
+        if (isNewKernel || !state.logViewer.versions.length) {
+          const verRes = await api('/api/kernels/versions', { method: 'POST', body: { profile, ref } }).catch(() => ({ versions: [] }));
+          state.logViewer.versions = verRes.versions || [];
+          renderVersionSelect(state.logViewer.versions, state.logViewer.version);
         }
+        await loadVersionInspectorData();
       } catch (err) {
         document.getElementById('logTerminal').innerHTML = `<div class="account-error">${esc(err.message)}</div>`;
         toast(err.message, 'err');
       }
     }
 
-    async function downloadKernelOutput(ref, profile = state.nbProfile) {
+    async function downloadKernelOutput(ref, profile = state.nbProfile, version = state.logViewer.version) {
       if (!profile) return;
       try {
         toast(`Downloading output for ${ref}...`);
-        const res = await api('/api/kernels/output', { method: 'POST', body: { profile, ref } });
+        const res = await api('/api/kernels/output', {
+          method: 'POST',
+          body: { profile, ref, version: version === 'latest' ? null : version },
+        });
         const count = (res.files || []).length;
         toast(`Saved ${count} file(s) to ${res.path}`);
       } catch (err) {
         toast(err.message, 'err');
       }
     }
+
+    document.getElementById('nbVersionSelect').addEventListener('change', (ev) => {
+      state.logViewer.version = ev.target.value;
+      state.logViewer.preview = null;
+      renderOutputPreview();
+      loadVersionInspectorData().catch(e => toast(e.message, 'err'));
+    });
 
     document.getElementById('nbProfileSelect').addEventListener('change', (ev) => {
       stopLogAutoRefresh();
@@ -1540,7 +1834,7 @@
       openKernelLogs(ref, document.getElementById('nbProfileSelect').value);
     });
     document.getElementById('btnRefreshLogs').addEventListener('click', () => {
-      if (state.logViewer.ref) openKernelLogs(state.logViewer.ref, state.logViewer.profile);
+      if (state.logViewer.ref) openKernelLogs(state.logViewer.ref, state.logViewer.profile, true);
     });
     document.getElementById('btnCopyLogs').addEventListener('click', async () => {
       if (!state.logViewer.rawText) {
@@ -1553,16 +1847,12 @@
     document.getElementById('btnDownloadLogOutput').addEventListener('click', () => {
       if (state.logViewer.ref) downloadKernelOutput(state.logViewer.ref, state.logViewer.profile);
     });
-    document.getElementById('btnCloseLogs').addEventListener('click', () => {
-      stopLogAutoRefresh();
-      hidePanel('logViewerPanel');
-    });
     document.getElementById('chkAutoRefreshLogs').addEventListener('change', (ev) => {
       if (ev.target.checked) {
         if (state.logViewer.timer) clearInterval(state.logViewer.timer);
         state.logViewer.timer = setInterval(() => {
           if (state.logViewer.ref) {
-            openKernelLogs(state.logViewer.ref, state.logViewer.profile);
+            openKernelLogs(state.logViewer.ref, state.logViewer.profile, true);
           }
         }, 15000);
       } else {
