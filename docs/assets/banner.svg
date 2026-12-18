@@ -34,9 +34,8 @@
     <rect x="14" y="4" width="92" height="92" rx="22" fill="#252529" stroke="#3A3A40" stroke-width="1.5"/>
     <rect x="2" y="16" width="92" height="92" rx="22" fill="url(#kgmBase)" stroke="#323236" stroke-width="1.75"/>
     <rect x="20" y="34" width="11" height="54" rx="5.5" fill="#F1F3F4"/>
-    <path d="M36 61 L60 37 C62.3 34.7 66 34.7 68.3 37 C70.6 39.3 70.6 43 68.3 45.3 L50 63.6 L36 61 Z" fill="url(#kgmGold)"/>
-    <path d="M37 57.5 L48 54.8 L68.3 75.1 C70.6 77.4 70.6 81.1 68.3 83.4 C66 85.7 62.3 85.7 60 83.4 L37 57.5 Z" fill="url(#kgmGold)" fill-opacity="0.9"/>
-    <rect x="57" y="82" width="22" height="5.5" rx="2.75" fill="#F9C80E"/>
+    <path d="M62 40 L42 55.5 L62 71" stroke="url(#kgmGold)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="53" y="83" width="22" height="5.5" rx="2.75" fill="#F9C80E"/>
   </g>
 
   <!-- Wordmark & Subtitle -->
