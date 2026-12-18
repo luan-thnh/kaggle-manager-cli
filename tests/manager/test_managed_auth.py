@@ -1,7 +1,7 @@
 """The vendored CLI must authenticate as exactly the managed profile."""
 
 import sys
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -33,13 +33,14 @@ def test_managed_legacy_never_uses_access_token(api, monkeypatch):
 def test_managed_token_never_falls_back(api, monkeypatch):
     monkeypatch.setenv("KGM_MANAGED_PROFILE", "1")
     monkeypatch.setenv("KGM_PROFILE_TYPE", "token")
-    with patch.object(KaggleApi, "_authenticate_with_access_token", return_value=False), patch.object(
-        KaggleApi, "_authenticate_with_legacy_apikey"
-    ) as legacy_auth, patch.object(KaggleApi, "_authenticate_with_oauth_creds") as oauth_auth, patch.object(
-        KaggleApi, "_authenticate_anonymously"
-    ) as anon_auth:
-        with pytest.raises(SystemExit, match="refusing fallback"):
-            api.authenticate()
+    with (
+        patch.object(KaggleApi, "_authenticate_with_access_token", return_value=False),
+        patch.object(KaggleApi, "_authenticate_with_legacy_apikey") as legacy_auth,
+        patch.object(KaggleApi, "_authenticate_with_oauth_creds") as oauth_auth,
+        patch.object(KaggleApi, "_authenticate_anonymously") as anon_auth,
+        pytest.raises(SystemExit, match="refusing fallback"),
+    ):
+        api.authenticate()
     legacy_auth.assert_not_called()
     oauth_auth.assert_not_called()
     anon_auth.assert_not_called()

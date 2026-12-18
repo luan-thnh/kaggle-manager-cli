@@ -31,7 +31,6 @@ import argparse
 import getpass
 import json
 import os
-from pathlib import Path
 import re
 import shlex
 import shutil
@@ -39,6 +38,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 from kgm import __version__
 
@@ -97,24 +97,41 @@ profile = profile_path
 
 
 def _ensure_private_dir(path: Path) -> None:
-    path.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if os.name == "posix":
-        # Tighten a pre-existing loose directory we now store credentials in.
-        os.chmod(path, 0o700)
+    if path.exists() and not path.is_dir():
+        raise ProfileError(f"{path} exists and is not a directory")
+    try:
+        path.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name == "posix":
+            # Tighten a pre-existing loose directory we now store credentials in.
+            os.chmod(path, 0o700)
+    except OSError as exc:
+        raise ProfileError(f"Cannot create profile directory {path}: {exc.strerror or exc}") from exc
 
 
 def atomic_write(path: Path, value: str) -> None:
     """Write ``value`` to ``path`` atomically with owner-only permissions."""
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.")
+    try:
+        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.")
+    except OSError as exc:
+        raise ProfileError(f"Cannot write {path}: {exc.strerror or exc}") from exc
     try:
         if os.name == "posix":
             os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(value)
         os.replace(tmp, path)
+    except OSError as exc:
+        raise ProfileError(f"Cannot write {path}: {exc.strerror or exc}") from exc
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
+
+
+def _remove_file(path: Path) -> None:
+    try:
+        path.unlink()
+    except OSError as exc:
+        raise ProfileError(f"Cannot remove {path}: {exc.strerror or exc}") from exc
 
 
 # --------------------------------------------------------------------------
@@ -125,7 +142,10 @@ def atomic_write(path: Path, value: str) -> None:
 def _read_credential_file(path: Path) -> str:
     if path.is_symlink():
         raise ProfileError(f"{path} is a symlink; symlinked credential files are not supported")
-    return path.read_text(encoding="utf-8")
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ProfileError(f"Cannot read {path}: {exc}") from exc
 
 
 def _parse_legacy_json(text: str, source: str) -> dict:
@@ -194,8 +214,14 @@ def list_profiles() -> list[dict]:
     base = root()
     if not base.is_dir():
         return []
+    try:
+        entries = sorted(base.iterdir())
+    except OSError as exc:
+        # Never report an unreadable store as "no profiles": callers use the
+        # empty list to decide whether ambient auth may run.
+        raise ProfileError(f"Cannot read profile store {base}: {exc.strerror or exc}") from exc
     profiles = []
-    for entry in sorted(base.iterdir()):
+    for entry in entries:
         if entry.name.startswith(".") or entry.is_symlink() or not entry.is_dir():
             continue
         try:
@@ -207,11 +233,20 @@ def list_profiles() -> list[dict]:
     return profiles
 
 
-def current() -> str | None:
+def _current_marker() -> str | None:
+    """Raw name stored in the .current marker, whether it still loads or not."""
     marker = root() / ".current"
     if marker.is_symlink() or not marker.is_file():
         return None
-    name = marker.read_text(encoding="utf-8").strip()
+    try:
+        name = marker.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return name or None
+
+
+def current() -> str | None:
+    name = _current_marker()
     if not name:
         return None
     try:
@@ -252,7 +287,10 @@ def configure(name: str, environ: dict | None = None) -> dict:
 def _detect_file_credential(path: Path) -> tuple[str, object]:
     if not path.is_file():
         raise ProfileError(f"File not found: {path}")
-    text = path.read_text(encoding="utf-8").strip()
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ProfileError(f"Cannot read {path}: {exc}") from exc
     if TOKEN_RE.fullmatch(text):
         return "token", text
     if text.startswith("{"):
@@ -298,7 +336,7 @@ def _add_profile(args: argparse.Namespace) -> int:
         try:
             existing = _parse_legacy_json(json_file.read_text(encoding="utf-8"), str(json_file))
             settings = {k: v for k, v in existing.items() if k not in _CREDENTIAL_CONFIG_KEYS}
-        except ProfileError:
+        except (ProfileError, OSError, UnicodeDecodeError):
             settings = {}
 
     if kind == "token":
@@ -306,14 +344,14 @@ def _add_profile(args: argparse.Namespace) -> int:
         if settings:
             atomic_write(json_file, json.dumps(settings, indent=2) + "\n")
         elif json_file.exists() or json_file.is_symlink():
-            json_file.unlink()
+            _remove_file(json_file)
     else:
         username, key = secret  # type: ignore[misc]
         merged = {**settings, "username": username, "key": key}
         atomic_write(json_file, json.dumps(merged, indent=2) + "\n")
         token_file = path / "access_token"
         if token_file.exists() or token_file.is_symlink():
-            token_file.unlink()
+            _remove_file(token_file)
 
     print(f"{'Updated' if exists else 'Added'} profile {args.name} ({kind})")
     if current() is None:
@@ -371,7 +409,12 @@ def _quota(names: list[str]) -> int:
     print(f"{'PROFILE':<20} {'RESOURCE':<9} {'LEFT':<9} {'USED':<9} {'TOTAL':<9} RESETS")
     for name in selected:
         command = [sys.executable, "-m", "kgm", "--profile", name, "quota", "-v"]
-        result = subprocess.run(command, capture_output=True, text=True)
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=120)
+        except subprocess.TimeoutExpired:
+            failures += 1
+            print(f"{name:<20} error: quota check timed out after 120s")
+            continue
         rows = [line.split(",") for line in result.stdout.splitlines() if "," in line]
         rows = [row for row in rows if len(row) >= 5 and row[0] in {"GPU", "TPU"}]
         if result.returncode != 0 or not rows:
@@ -471,12 +514,18 @@ def accounts(argv: list[str]) -> int:
         }:
             print("Aborted")
             return 0
-        was_current = current() == args.name
-        shutil.rmtree(path)
+        # Compare against the raw marker, not current(): an invalid profile
+        # still owns the marker and it must be cleaned up with the profile.
+        was_current = _current_marker() == args.name
+        try:
+            shutil.rmtree(path)
+        except OSError as exc:
+            raise ProfileError(f"Cannot remove profile {args.name}: {exc.strerror or exc}") from exc
         if was_current:
-            marker = root() / ".current"
-            if marker.exists():
-                marker.unlink()
+            try:
+                (root() / ".current").unlink()
+            except OSError:
+                pass
         print(f"Removed profile {args.name}")
         return 0
     if args.action == "doctor":
@@ -531,6 +580,31 @@ authorized to use; Kaggle allows one account per person.
 """
 
 
+class _SilentParser(argparse.ArgumentParser):
+    """argparse that raises instead of printing usage and exiting."""
+
+    def error(self, message: str) -> None:
+        raise ValueError(message)
+
+    def exit(self, status: int = 0, message: str | None = None) -> None:
+        raise ValueError(message or "exit")
+
+
+def _config_name_value(args: list[str]) -> str | None:
+    """The -n/--name value of a config set/unset, parsed the way upstream
+    argparse parses it -- joined short flags (``-nusername``) and long-flag
+    abbreviations (``--na username``) included -- so the guard sees the value
+    that would actually be written, not just the spellings it knows."""
+    parser = _SilentParser(add_help=False)
+    parser.add_argument("-n", "--name", dest="name")
+    parser.add_argument("-v", "--value", dest="value")
+    try:
+        parsed, _unknown = parser.parse_known_args(args[2:])
+    except ValueError:
+        return None  # malformed; upstream argparse will report it
+    return parsed.name
+
+
 def _guard_managed_command(args: list[str]) -> None:
     """Block upstream commands that would mutate or expose profile credentials."""
     if not args:
@@ -543,17 +617,16 @@ def _guard_managed_command(args: list[str]) -> None:
             "'kgm accounts add/remove' for profiles"
         )
     if command == "config" and len(args) > 1 and args[1] in {"set", "unset"}:
-        for index, arg in enumerate(args):
-            value = None
-            if arg in {"-n", "--name"} and index + 1 < len(args):
-                value = args[index + 1]
-            elif arg.startswith("--name="):
-                value = arg.split("=", 1)[1]
-            if value in _CREDENTIAL_CONFIG_KEYS:
-                raise ProfileError(
-                    f"config {args[1]} {value} would overwrite profile credentials; "
-                    "use 'kgm accounts add <name> --force ...' instead"
-                )
+        value = _config_name_value(args)
+        if value in _CREDENTIAL_CONFIG_KEYS:
+            raise ProfileError(
+                f"config {args[1]} {value} would overwrite profile credentials; "
+                "use 'kgm accounts add <name> --force ...' instead"
+            )
+
+
+def _is_help_request(args: list[str]) -> bool:
+    return any(arg in {"-h", "--help"} for arg in args)
 
 
 def _forward(args: list[str]) -> int:
@@ -614,10 +687,29 @@ def main(argv: list[str] | None = None) -> int:
         if name:
             configure(name)
             _guard_managed_command(args)
+        elif args and not _is_help_request(args):
+            # Fail closed: with profiles on disk but none selected, never
+            # silently run as the ambient/default account. --default-auth is
+            # the explicit opt-in for the default login.
+            if list_profiles():
+                raise ProfileError(
+                    "No active profile; pick one with 'kgm accounts use <name>', "
+                    "or run 'kgm --default-auth ...' for your default Kaggle login"
+                )
+            print(
+                "kgm: warning: no profiles yet, using default Kaggle auth; "
+                "add one with 'kgm accounts add <name> --token'",
+                file=sys.stderr,
+            )
         return _forward(args)
     except ProfileError as exc:
         print(f"kgm: {exc}", file=sys.stderr)
         return 1
+    except EOFError:
+        print("kgm: input cancelled", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
     except BrokenPipeError:  # pragma: no cover - piping into `head`
         return 0
 

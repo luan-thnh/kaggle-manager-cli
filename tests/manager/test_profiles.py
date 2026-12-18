@@ -297,7 +297,7 @@ def test_quota_runs_each_profile_in_subprocess(tmp_path, capsys, monkeypatch):
     add_legacy(tmp_path)
     calls = []
 
-    def fake_run(command, capture_output, text):
+    def fake_run(command, capture_output, text, **kwargs):
         calls.append(command)
         return subprocess.CompletedProcess(
             command, 0, stdout="GPU,1.0,29.0,30.0,2026-12-20T00:00:00Z\nTPU,0,20,20,2026-12-20T00:00:00Z\n", stderr=""
@@ -315,7 +315,9 @@ def test_quota_failure_is_reported(tmp_path, capsys, monkeypatch):
     add_token(tmp_path)
     monkeypatch.setattr(
         "kgm.cli.subprocess.run",
-        lambda command, capture_output, text: subprocess.CompletedProcess(command, 1, stdout="", stderr="boom"),
+        lambda command, capture_output, text, **kwargs: subprocess.CompletedProcess(
+            command, 1, stdout="", stderr="boom"
+        ),
     )
     assert accounts(["quota", "lab"]) == 1
     assert "error: boom" in capsys.readouterr().out
@@ -376,3 +378,131 @@ def test_default_auth_clears_managed_markers(monkeypatch):
     monkeypatch.setitem(sys.modules, "kaggle.cli", fake_module)
     assert main(["--default-auth", "kernels", "list"]) == 0
     assert seen["managed"] is None
+
+
+# ------------------------------------------------------- guard regressions
+
+
+def _fake_upstream(monkeypatch, seen):
+    fake_module = type(sys)("kaggle.cli")
+
+    def fake_main():
+        seen["argv"] = list(sys.argv)
+        return 0
+
+    fake_module.main = fake_main
+    monkeypatch.setitem(sys.modules, "kaggle.cli", fake_module)
+
+
+@pytest.mark.parametrize(
+    "config_args",
+    [
+        ["config", "set", "-n", "username", "-v", "mallory"],
+        ["config", "set", "--name", "username", "-v", "mallory"],
+        ["config", "set", "--name=username", "-v", "mallory"],
+        ["config", "set", "-nusername", "-v", "mallory"],
+        ["config", "set", "--na", "username", "-v", "mallory"],
+        ["config", "set", "--nam=key", "-v", "d" * 32],
+        ["config", "set", "--n", "key", "-v", "d" * 32],
+        ["config", "set", "-n", "proxy", "-n", "username", "-v", "mallory"],
+        ["config", "unset", "-nkey"],
+        ["config", "unset", "--na=token"],
+    ],
+)
+def test_credential_config_guard_covers_every_argparse_form(tmp_path, capsys, config_args):
+    add_legacy(tmp_path)
+    before = (root() / "colleague" / "kaggle.json").read_text()
+    assert main(["--profile", "colleague", *config_args]) == 1
+    assert "overwrite profile credentials" in capsys.readouterr().err
+    assert (root() / "colleague" / "kaggle.json").read_text() == before
+
+
+def test_non_credential_config_still_forwards(tmp_path, monkeypatch):
+    add_legacy(tmp_path)
+    seen = {}
+    _fake_upstream(monkeypatch, seen)
+    assert main(["--profile", "colleague", "config", "set", "-nproxy", "-v", "http://127.0.0.1:9"]) == 0
+    assert seen["argv"] == ["kgm", "config", "set", "-nproxy", "-v", "http://127.0.0.1:9"]
+
+
+def test_no_active_profile_fails_closed(tmp_path, capsys, monkeypatch):
+    add_legacy(tmp_path)
+    (root() / ".current").unlink()
+    seen = {}
+    _fake_upstream(monkeypatch, seen)
+    assert main(["kernels", "list", "--mine"]) == 1
+    assert "No active profile" in capsys.readouterr().err
+    assert "argv" not in seen  # never forwarded to ambient/default auth
+
+
+def test_broken_current_marker_fails_closed(tmp_path, capsys, monkeypatch):
+    add_legacy(tmp_path)
+    (root() / ".current").write_text("ghost\n")
+    seen = {}
+    _fake_upstream(monkeypatch, seen)
+    assert main(["kernels", "list"]) == 1
+    assert "No active profile" in capsys.readouterr().err
+    assert "argv" not in seen
+
+
+def test_no_active_profile_still_allows_help(tmp_path, monkeypatch):
+    add_legacy(tmp_path)
+    (root() / ".current").unlink()
+    seen = {}
+    _fake_upstream(monkeypatch, seen)
+    assert main(["kernels", "--help"]) == 0
+    assert seen["argv"] == ["kgm", "kernels", "--help"]
+
+
+def test_no_profiles_at_all_warns_and_forwards(capsys, monkeypatch):
+    seen = {}
+    _fake_upstream(monkeypatch, seen)
+    assert main(["kernels", "list"]) == 0
+    assert "no profiles yet" in capsys.readouterr().err
+    assert seen["argv"] == ["kgm", "kernels", "list"]
+
+
+def test_file_at_profile_path_is_clean_error(tmp_path, capsys):
+    root().mkdir(parents=True)
+    (root() / "blocked").write_text("not a directory")
+    source = tmp_path / "tok.txt"
+    source.write_text(TOKEN + "\n")
+    assert main(["accounts", "add", "blocked", "--file", str(source)]) == 1
+    assert "not a directory" in capsys.readouterr().err
+
+
+def test_binary_credential_file_is_clean_error(tmp_path, capsys):
+    source = tmp_path / "blob.bin"
+    source.write_bytes(b"\xff\xfe\x00\x01" * 16)
+    assert main(["accounts", "add", "lab", "--file", str(source)]) == 1
+    assert "Cannot read" in capsys.readouterr().err
+
+
+def test_remove_invalid_current_profile_cleans_marker(tmp_path):
+    broken = root() / "broken"
+    broken.mkdir(parents=True)
+    (broken / "access_token").write_text("not-a-token\n")
+    (root() / ".current").write_text("broken\n")
+    assert accounts(["remove", "broken", "-y"]) == 0
+    assert not broken.exists()
+    assert not (root() / ".current").exists()
+
+
+def test_quota_timeout_is_reported(tmp_path, capsys, monkeypatch):
+    add_token(tmp_path)
+
+    def hang(command, capture_output, text, **kwargs):
+        raise subprocess.TimeoutExpired(command, kwargs.get("timeout"))
+
+    monkeypatch.setattr("kgm.cli.subprocess.run", hang)
+    assert accounts(["quota", "lab"]) == 1
+    assert "timed out" in capsys.readouterr().out
+
+
+def test_prompt_eof_is_clean_error(monkeypatch, capsys):
+    def eof(prompt=""):
+        raise EOFError
+
+    monkeypatch.setattr("kgm.cli.getpass.getpass", eof)
+    assert main(["accounts", "add", "lab", "--token"]) == 1
+    assert "input cancelled" in capsys.readouterr().err
