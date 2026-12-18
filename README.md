@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Kaggle Manager CLI (kgm)" width="100%" />
+  <img src="https://raw.githubusercontent.com/luan-thnh/kaggle-manager-cli/main/docs/assets/banner.svg" alt="Kaggle Manager CLI (kgm)" width="100%" />
 </p>
 
 <p align="center">
@@ -49,9 +49,9 @@ Instead of manually swapping `~/.kaggle/kaggle.json` or `access_token` files and
 ### 1. Install (Python 3.11+)
 
 ```bash
-pipx install git+https://github.com/luan-thnh/kaggle-manager-cli
-# or, from a local checkout:
-python -m pip install .
+pipx install kaggle-manager-cli
+# or with pip:
+python -m pip install kaggle-manager-cli
 ```
 
 > **Prefer `pipx`** so an upstream `pip install -U kaggle` in another environment cannot overwrite the vendored managed-profile guard.
@@ -79,19 +79,19 @@ kgm ui --port 9000 --no-browser                  # custom port / headless
 
 Manage profiles (via `KGAT_` token, legacy `kaggle.json`, or file upload), switch the active profile, run `Doctor`, copy shell `env` exports, and monitor weekly GPU/TPU hours per account:
 
-![Kaggle Accounts UI](docs/assets/ui-accounts.png)
+![Kaggle Accounts UI](https://raw.githubusercontent.com/luan-thnh/kaggle-manager-cli/main/docs/assets/ui-accounts.png)
 
 ### Notebooks, Version Picker & Output Folder Tree
 
 Inspect notebook cells (with rendered Markdown tables/headings and highlighted Python), attached inputs, collapsible **Output folder trees** with zero-disk text/image previews, and live `stdout`/`stderr` logs across versions (`Latest`, `vN`, ...):
 
-![Notebooks & Logs UI](docs/assets/ui-notebooks.png)
+![Notebooks & Logs UI](https://raw.githubusercontent.com/luan-thnh/kaggle-manager-cli/main/docs/assets/ui-notebooks.png)
 
 ### Essential Secret Keys Vault
 
 Manage common ML/dev tokens alongside your Kaggle profiles and export them into your shell in one command:
 
-![Secret Keys UI](docs/assets/ui-secrets.png)
+![Secret Keys UI](https://raw.githubusercontent.com/luan-thnh/kaggle-manager-cli/main/docs/assets/ui-secrets.png)
 
 ---
 
