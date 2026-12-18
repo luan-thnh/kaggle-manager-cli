@@ -5,23 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="kgm-token" content="{{KGM_TOKEN}}" />
   <title>kaggle manager (kgm) — Accounts &amp; Secrets</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect x='4' y='4' width='120' height='120' rx='28' fill='%23202124' stroke='%2320BEFF' stroke-width='4'/%3E%3Crect x='31' y='28' width='14' height='72' rx='7' fill='%2320BEFF'/%3E%3Cpath d='M51 64L84 31c3-3 8-3 11 0s3 8 0 11L67 70 51 64z' fill='%2320BEFF'/%3E%3Cpath d='M52 60l14-4 30 30c3 3 3 8 0 11s-8 3-11 0L52 60z' fill='%2320BEFF'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect x='4' y='4' width='120' height='120' rx='28' fill='%23121212' stroke='%23F9C80E' stroke-width='4'/%3E%3Crect x='31' y='28' width='14' height='72' rx='7' fill='%23F9C80E'/%3E%3Cpath d='M51 64L84 31c3-3 8-3 11 0s3 8 0 11L67 70 51 64z' fill='%23F9C80E'/%3E%3Cpath d='M52 60l14-4 30 30c3 3 3 8 0 11s-8 3-11 0L52 60z' fill='%23F9C80E'/%3E%3C/svg%3E" />
   <style>
     :root {
-      --bg: #202124;
-      --surface: #282a2d;
-      --surface-2: #303134;
-      --border: #3c4043;
-      --text: #e8eaed;
+      --bg: #121212;
+      --surface: #1b1b1d;
+      --surface-2: #252528;
+      --border: #323236;
+      --text: #f1f3f4;
       --muted: #9aa0a6;
-      --accent: #20beff;
-      --accent-dim: rgba(32, 190, 255, 0.14);
+      --accent: #f9c80e;
+      --accent-dim: rgba(249, 200, 14, 0.14);
       --ok: #34a853;
       --ok-dim: rgba(52, 168, 83, 0.16);
       --danger: #ea4335;
       --danger-dim: rgba(234, 67, 53, 0.15);
-      --warn: #fbbc04;
-      --warn-dim: rgba(251, 188, 4, 0.16);
+      --warn: #f2994a;
+      --warn-dim: rgba(242, 153, 74, 0.16);
       --radius: 12px;
       --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -47,7 +47,7 @@
     .top-stripe {
       height: 3px;
       width: 100%;
-      background: linear-gradient(90deg, #20beff, #56d8ff 40%, #0b8fd8 80%, transparent);
+      background: linear-gradient(90deg, #f9c80e, #ffe066 40%, #d9a404 80%, transparent);
     }
 
     .wrap {
@@ -76,7 +76,7 @@
       width: 38px;
       height: 38px;
       flex-shrink: 0;
-      filter: drop-shadow(0 4px 12px rgba(32, 190, 255, 0.18));
+      filter: drop-shadow(0 4px 12px rgba(249, 200, 14, 0.18));
     }
     .brand h1 {
       margin: 0;
@@ -102,7 +102,7 @@
       background: var(--surface-2);
       color: var(--muted);
     }
-    .badge.accent { color: var(--accent); background: var(--accent-dim); border-color: rgba(32, 190, 255, 0.35); }
+    .badge.accent { color: var(--accent); background: var(--accent-dim); border-color: rgba(249, 200, 14, 0.35); }
     .badge.ok { color: #56d364; background: var(--ok-dim); border-color: rgba(46, 160, 67, 0.4); }
     .badge.warn { color: #e3b341; background: var(--warn-dim); border-color: rgba(210, 153, 34, 0.4); }
     .badge.danger { color: #ff7b72; background: var(--danger-dim); border-color: rgba(248, 81, 73, 0.4); }
@@ -157,7 +157,7 @@
     .tab-btn.active {
       background: var(--surface-2);
       color: var(--text);
-      box-shadow: inset 0 0 0 1px rgba(32, 190, 255, 0.3);
+      box-shadow: inset 0 0 0 1px rgba(249, 200, 14, 0.35);
     }
 
     .toolbar {
@@ -186,18 +186,18 @@
       gap: 6px;
       transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, opacity 0.15s;
     }
-    button:hover:not(:disabled) { border-color: #5f6368; background: #3c4043; }
+    button:hover:not(:disabled) { border-color: #4a4a50; background: #2e2e32; }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     button.primary {
       background: var(--accent);
-      color: #05131c;
+      color: #121212;
       border-color: var(--accent);
       font-weight: 600;
     }
     button.primary:hover:not(:disabled) {
-      background: #47cbff;
-      border-color: #47cbff;
-      box-shadow: 0 0 14px rgba(32, 190, 255, 0.25);
+      background: #ffd633;
+      border-color: #ffd633;
+      box-shadow: 0 0 14px rgba(249, 200, 14, 0.25);
     }
     button.danger { color: #ff7b72; border-color: rgba(248, 81, 73, 0.35); background: var(--danger-dim); }
     button.danger:hover:not(:disabled) { background: rgba(248, 81, 73, 0.24); }
@@ -224,9 +224,9 @@
       transition: border-color 0.15s;
     }
     .account-row.active-row {
-      border-color: rgba(32, 190, 255, 0.6);
+      border-color: rgba(249, 200, 14, 0.55);
       box-shadow: inset 3px 0 0 var(--accent);
-      background: linear-gradient(90deg, rgba(32, 190, 255, 0.08), var(--surface) 42%);
+      background: linear-gradient(90deg, rgba(249, 200, 14, 0.08), var(--surface) 42%);
     }
     .account-info { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
     .account-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -274,7 +274,7 @@
       width: 100%;
       height: 5px;
       border-radius: 999px;
-      background: #202124;
+      background: #121212;
       overflow: hidden;
     }
     .quota-bar-fill {
@@ -448,7 +448,7 @@
     pre.codebox {
       margin: 0;
       padding: 12px;
-      background: #07090d;
+      background: #0d0d0e;
       border: 1px solid var(--border);
       border-radius: 8px;
       font-family: var(--mono);
@@ -456,7 +456,7 @@
       overflow-x: auto;
       white-space: pre-wrap;
       word-break: break-all;
-      color: #a5d6ff;
+      color: #ffe58f;
     }
 
     .toast-wrap {
@@ -490,16 +490,16 @@
         <svg class="logo-svg" viewBox="0 0 128 128" fill="none" aria-label="kgm logo">
           <defs>
             <linearGradient id="uiLogoBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#282A2D"/>
-              <stop offset="100%" stop-color="#202124"/>
+              <stop offset="0%" stop-color="#1B1B1D"/>
+              <stop offset="100%" stop-color="#121212"/>
             </linearGradient>
             <linearGradient id="uiLogoCyan" x1="28" y1="24" x2="100" y2="104" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#56D8FF"/>
-              <stop offset="55%" stop-color="#20BEFF"/>
-              <stop offset="100%" stop-color="#0B8FD8"/>
+              <stop offset="0%" stop-color="#FFE066"/>
+              <stop offset="55%" stop-color="#F9C80E"/>
+              <stop offset="100%" stop-color="#D9A404"/>
             </linearGradient>
           </defs>
-          <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#uiLogoBg)" stroke="#20BEFF" stroke-opacity="0.45" stroke-width="2"/>
+          <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#uiLogoBg)" stroke="#F9C80E" stroke-opacity="0.45" stroke-width="2"/>
           <rect x="31" y="28" width="14" height="72" rx="7" fill="url(#uiLogoCyan)"/>
           <path d="M51 64 L84 31 C87 28 92 28 95 31 C98 34 98 39 95 42 L67 70 L51 64 Z" fill="url(#uiLogoCyan)"/>
           <path d="M52 60 L66 56 L96 86 C99 89 99 94 96 97 C93 100 88 100 85 97 L52 60 Z" fill="url(#uiLogoCyan)" fill-opacity="0.86"/>

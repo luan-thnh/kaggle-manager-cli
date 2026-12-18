@@ -1,31 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220" fill="none">
   <defs>
     <linearGradient id="bannerBg" x1="0" y1="0" x2="960" y2="220" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#202124"/>
-      <stop offset="55%" stop-color="#282A2D"/>
-      <stop offset="100%" stop-color="#202124"/>
+      <stop offset="0%" stop-color="#121212"/>
+      <stop offset="55%" stop-color="#1B1B1D"/>
+      <stop offset="100%" stop-color="#121212"/>
     </linearGradient>
     <radialGradient id="bannerGlow" cx="16%" cy="50%" r="48%">
-      <stop offset="0%" stop-color="#20BEFF" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#20BEFF" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#F9C80E" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#F9C80E" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="logoBg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#282A2D"/>
-      <stop offset="100%" stop-color="#202124"/>
+      <stop offset="0%" stop-color="#1B1B1D"/>
+      <stop offset="100%" stop-color="#121212"/>
     </linearGradient>
     <linearGradient id="cyanMark" x1="20" y1="20" x2="88" y2="88" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#56D8FF"/>
-      <stop offset="55%" stop-color="#20BEFF"/>
-      <stop offset="100%" stop-color="#0B8FD8"/>
+      <stop offset="0%" stop-color="#FFE066"/>
+      <stop offset="55%" stop-color="#F9C80E"/>
+      <stop offset="100%" stop-color="#D9A404"/>
     </linearGradient>
   </defs>
 
   <!-- Base Frame -->
-  <rect x="1" y="1" width="958" height="218" rx="18" fill="url(#bannerBg)" stroke="#3C4043" stroke-width="1.5"/>
+  <rect x="1" y="1" width="958" height="218" rx="18" fill="url(#bannerBg)" stroke="#323236" stroke-width="1.5"/>
   <rect x="1" y="1" width="958" height="218" rx="18" fill="url(#bannerGlow)"/>
 
   <!-- Subtle Right Grid Accents -->
-  <g stroke="#20BEFF" stroke-opacity="0.07" stroke-width="1">
+  <g stroke="#F9C80E" stroke-opacity="0.07" stroke-width="1">
     <line x1="680" y1="20" x2="680" y2="200"/>
     <line x1="740" y1="20" x2="740" y2="200"/>
     <line x1="800" y1="20" x2="800" y2="200"/>
@@ -36,42 +36,42 @@
   </g>
 
   <!-- Top Cyan Accent Bar -->
-  <rect x="44" y="1" width="160" height="3" rx="1.5" fill="#20BEFF"/>
+  <rect x="44" y="1" width="160" height="3" rx="1.5" fill="#F9C80E"/>
 
   <!-- Logo Mark -->
   <g transform="translate(48, 56)">
-    <rect x="0" y="0" width="108" height="108" rx="24" fill="url(#logoBg)" stroke="#20BEFF" stroke-opacity="0.45" stroke-width="1.5"/>
+    <rect x="0" y="0" width="108" height="108" rx="24" fill="url(#logoBg)" stroke="#F9C80E" stroke-opacity="0.45" stroke-width="1.5"/>
     <rect x="26" y="22" width="12" height="64" rx="6" fill="url(#cyanMark)"/>
     <path d="M44 54 L73 25 C76 22 80 22 83 25 C86 28 86 32 83 35 L58 60 L44 54 Z" fill="url(#cyanMark)"/>
     <path d="M45 50 L57 47 L84 74 C87 77 87 81 84 84 C81 87 77 87 74 84 L45 50 Z" fill="url(#cyanMark)" fill-opacity="0.86"/>
-    <circle cx="79" cy="29" r="4.5" fill="#E6EDF3"/>
-    <circle cx="79" cy="79" r="3.5" fill="#56D364"/>
+    <circle cx="79" cy="29" r="4.5" fill="#F1F3F4"/>
+    <circle cx="79" cy="79" r="3.5" fill="#34A853"/>
   </g>
 
   <!-- Wordmark & Subtitle -->
   <text x="184" y="96" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="38" font-weight="700" letter-spacing="-0.8">
-    <tspan fill="#20BEFF">kaggle</tspan>
-    <tspan fill="#E6EDF3"> manager</tspan>
+    <tspan fill="#F9C80E">kaggle</tspan>
+    <tspan fill="#F1F3F4"> manager</tspan>
   </text>
-  <rect x="518" y="69" width="64" height="28" rx="14" fill="#20BEFF" fill-opacity="0.14" stroke="#20BEFF" stroke-opacity="0.4"/>
-  <text x="550" y="88" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700" fill="#20BEFF">kgm</text>
+  <rect x="518" y="69" width="64" height="28" rx="14" fill="#F9C80E" fill-opacity="0.14" stroke="#F9C80E" stroke-opacity="0.4"/>
+  <text x="550" y="88" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700" fill="#F9C80E">kgm</text>
 
-  <text x="184" y="128" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#8B949E">
+  <text x="184" y="128" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#9AA0A6">
     Profile-aware Kaggle CLI • Local Dark-Mode UI • Isolated Accounts &amp; Secrets
   </text>
 
   <!-- Feature Pills -->
   <g transform="translate(184, 148)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="600">
-    <rect x="0" y="0" width="76" height="26" rx="13" fill="#303134" stroke="#3C4043"/>
+    <rect x="0" y="0" width="76" height="26" rx="13" fill="#252528" stroke="#323236"/>
     <text x="38" y="17" text-anchor="middle" fill="#34A853">v1.1.0</text>
 
-    <rect x="86" y="0" width="142" height="26" rx="13" fill="#303134" stroke="#3C4043"/>
-    <text x="157" y="17" text-anchor="middle" fill="#E8EAED">Kaggle CLI 2.2.5</text>
+    <rect x="86" y="0" width="142" height="26" rx="13" fill="#252528" stroke="#323236"/>
+    <text x="157" y="17" text-anchor="middle" fill="#F1F3F4">Kaggle CLI 2.2.5</text>
 
-    <rect x="238" y="0" width="142" height="26" rx="13" fill="#303134" stroke="#3C4043"/>
-    <text x="309" y="17" text-anchor="middle" fill="#20BEFF">GPU / TPU Quota</text>
+    <rect x="238" y="0" width="142" height="26" rx="13" fill="#252528" stroke="#323236"/>
+    <text x="309" y="17" text-anchor="middle" fill="#F9C80E">GPU / TPU Quota</text>
 
-    <rect x="390" y="0" width="136" height="26" rx="13" fill="#303134" stroke="#3C4043"/>
-    <text x="458" y="17" text-anchor="middle" fill="#E8EAED">Secrets Vault</text>
+    <rect x="390" y="0" width="136" height="26" rx="13" fill="#252528" stroke="#323236"/>
+    <text x="458" y="17" text-anchor="middle" fill="#F1F3F4">Secrets Vault</text>
   </g>
 </svg>
