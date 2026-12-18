@@ -12,6 +12,7 @@ from kgm.cli import ProfileError, save_profile
 from kgm.kernels import (
     build_kernel_ref,
     download_kernel_output,
+    get_kernel_detail,
     get_kernel_logs,
     get_kernel_status,
     get_kernel_versions,
@@ -305,3 +306,36 @@ def test_ui_version_and_preview_endpoints(tmp_path, ui_server, monkeypatch):
         body={"profile": "lab", "ref": "luanthnh/demo", "filename": "metrics.json", "version": 3},
     )
     assert st == 200 and prev_res["content"] == '{"dice": 0.91}'
+
+
+def test_get_kernel_detail_and_ui_endpoint(tmp_path, ui_server, monkeypatch):
+    _add_lab(tmp_path)
+    base_url, token = ui_server
+
+    detail_payload = {
+        "profile": "lab",
+        "ref": "luanthnh/demo",
+        "title": "Demo",
+        "latest_version": 2,
+        "versions": [2, 1],
+        "cells": [{"cell_type": "code", "execution_count": 1, "source": "print('hi')\n", "outputs": ["hi\n"]}],
+        "inputs": {"datasets": ["owner/ds"], "kernels": [], "competitions": [], "models": []},
+        "runtime": {"language": "python", "kernel_type": "notebook", "enable_gpu": True, "enable_tpu": False, "enable_internet": False, "is_private": True},
+    }
+    monkeypatch.setattr(
+        "kgm.kernels.subprocess.run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(detail_payload), stderr=""),
+    )
+    res = get_kernel_detail("lab", "luanthnh/demo")
+    assert res["cells"][0]["source"] == "print('hi')\n"
+    assert res["inputs"]["datasets"] == ["owner/ds"]
+
+    monkeypatch.setattr("kgm.ui.get_kernel_detail", lambda profile, ref: detail_payload)
+    st, api_res = _req(
+        base_url,
+        "/api/kernels/detail",
+        method="POST",
+        token=token,
+        body={"profile": "lab", "ref": "luanthnh/demo"},
+    )
+    assert st == 200 and api_res["runtime"]["enable_gpu"] is True

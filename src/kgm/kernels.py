@@ -162,6 +162,13 @@ def get_kernel_versions(profile: str, ref: str) -> dict:
     return _run_worker(["_versions", profile, base], timeout=45)
 
 
+def get_kernel_detail(profile: str, ref: str) -> dict:
+    """Return notebook cells, attached inputs, runtime flags, and versions for ``ref``."""
+    load_profile(profile)
+    base = _base_ref(ref)
+    return _run_worker(["_detail", profile, base], timeout=45)
+
+
 def get_kernel_status(profile: str, ref: str, version: int | str | None = None) -> dict:
     """Return normalized worker status for ``ref`` (optionally for a specific version)."""
     cleaned_ref = build_kernel_ref(ref, version)
@@ -412,9 +419,101 @@ def _worker_preview(profile: str, versioned_ref: str, filename: str) -> dict:
     }
 
 
+def _parse_notebook_cells(source: str) -> list[dict]:
+    """Parse ``resp.blob.source`` into normalized notebook cells."""
+    raw = (source or "").strip()
+    if not raw:
+        return []
+    if raw.startswith("{"):
+        try:
+            nb = json.loads(raw)
+        except json.JSONDecodeError:
+            nb = None
+        if isinstance(nb, dict) and isinstance(nb.get("cells"), list):
+            cells: list[dict] = []
+            for idx, cell in enumerate(nb["cells"], start=1):
+                if not isinstance(cell, dict):
+                    continue
+                src = cell.get("source", "")
+                if isinstance(src, list):
+                    src_text = "".join(str(line) for line in src)
+                else:
+                    src_text = str(src or "")
+                outputs: list[str] = []
+                for out in cell.get("outputs") or []:
+                    if not isinstance(out, dict):
+                        continue
+                    if "text" in out:
+                        t = out["text"]
+                        outputs.append("".join(str(x) for x in t) if isinstance(t, list) else str(t))
+                    elif isinstance(out.get("data"), dict) and "text/plain" in out["data"]:
+                        tp = out["data"]["text/plain"]
+                        outputs.append("".join(str(x) for x in tp) if isinstance(tp, list) else str(tp))
+                cells.append(
+                    {
+                        "cell_type": str(cell.get("cell_type") or "code"),
+                        "execution_count": cell.get("execution_count") if cell.get("execution_count") is not None else idx,
+                        "source": src_text,
+                        "outputs": outputs,
+                    }
+                )
+            return cells
+    return [{"cell_type": "code", "execution_count": 1, "source": source, "outputs": []}]
+
+
+def _worker_detail(profile: str, base_ref: str) -> dict:
+    configure(profile)
+    from kaggle.api.kaggle_api_extended import KaggleApi
+    from kagglesdk.kernels.types.kernels_api_service import ApiGetKernelRequest
+
+    api = KaggleApi()
+    api.authenticate()
+    owner, slug = base_ref.split("/", 1)
+    with api.build_kaggle_client() as client:
+        req = ApiGetKernelRequest()
+        req.user_name = owner
+        req.kernel_slug = slug
+        resp = client.kernels.kernels_api_client.get_kernel(req)
+
+    meta = resp.metadata
+    blob = resp.blob
+    latest = int(getattr(meta, "current_version_number", 0) or 0)
+    versions = list(range(latest, max(0, latest - 50), -1)) if latest > 0 else []
+    cells = _parse_notebook_cells(str(getattr(blob, "source", "") or ""))
+    inputs = {
+        "datasets": [str(x) for x in (getattr(meta, "dataset_data_sources", None) or [])],
+        "kernels": [str(x) for x in (getattr(meta, "kernel_data_sources", None) or [])],
+        "competitions": [str(x) for x in (getattr(meta, "competition_data_sources", None) or [])],
+        "models": [str(x) for x in (getattr(meta, "model_data_sources", None) or [])],
+    }
+    runtime = {
+        "language": str(getattr(meta, "language", "") or getattr(blob, "language", "") or "python"),
+        "kernel_type": str(getattr(meta, "kernel_type", "") or getattr(blob, "kernel_type", "") or "notebook"),
+        "enable_gpu": bool(getattr(meta, "enable_gpu", False)),
+        "enable_tpu": bool(getattr(meta, "enable_tpu", False)),
+        "enable_internet": bool(getattr(meta, "enable_internet", False)),
+        "is_private": bool(getattr(meta, "is_private", False)),
+        "machine_shape": str(getattr(meta, "machine_shape", "") or ""),
+        "docker_image": str(getattr(meta, "docker_image", "") or ""),
+    }
+    return {
+        "profile": profile,
+        "ref": base_ref,
+        "title": str(getattr(meta, "title", "") or base_ref.split("/", 1)[-1]),
+        "latest_version": latest,
+        "versions": versions,
+        "cells": cells,
+        "inputs": inputs,
+        "runtime": runtime,
+    }
+
+
 def _main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[0] == "_versions":
         print(json.dumps(_worker_versions(argv[1], argv[2])))
+        return 0
+    if len(argv) == 3 and argv[0] == "_detail":
+        print(json.dumps(_worker_detail(argv[1], argv[2])))
         return 0
     if len(argv) == 4 and argv[0] == "_preview":
         print(json.dumps(_worker_preview(argv[1], argv[2], argv[3])))

@@ -28,15 +28,17 @@
       --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
-    * {
-      box-sizing: border-box;
-      scrollbar-width: thin;
-      scrollbar-color: #323236 transparent;
+    * { box-sizing: border-box; }
+    @supports not selector(::-webkit-scrollbar) {
+      * {
+        scrollbar-width: thin;
+        scrollbar-color: #3a3a40 transparent;
+      }
     }
     *::-webkit-scrollbar { width: 6px; height: 6px; }
     *::-webkit-scrollbar-track { background: transparent; }
-    *::-webkit-scrollbar-thumb { background: #323236; border-radius: 999px; }
-    *::-webkit-scrollbar-thumb:hover { background: #4f4f57; }
+    *::-webkit-scrollbar-thumb { background: #3a3a40; border-radius: 999px; }
+    *::-webkit-scrollbar-thumb:hover { background: #55555e; }
     *::-webkit-scrollbar-corner { background: transparent; }
     html {
       min-height: 100%;
@@ -687,6 +689,170 @@
       border-radius: 6px;
       border: 1px solid var(--border);
     }
+
+    /* Kaggle-style Inspector Header & Underline Tabs */
+    .insp-head {
+      padding: 12px 16px 0;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .insp-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .k-tabs {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      overflow-x: auto;
+    }
+    .k-tab {
+      appearance: none;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 2px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .k-tab:hover:not(:disabled) { color: var(--text); background: transparent; border-color: transparent; }
+    .k-tab.active {
+      color: var(--text);
+      border-bottom-color: var(--text);
+    }
+    .insp-scroll {
+      max-height: calc(100vh - 330px);
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    /* Kaggle Notebook Cells & Python Syntax Highlighting */
+    .nb-cell {
+      display: grid;
+      grid-template-columns: 58px minmax(0, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+      align-items: start;
+    }
+    .nb-gutter {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #6e7681;
+      text-align: right;
+      padding-top: 10px;
+      user-select: none;
+    }
+    .nb-code-card {
+      position: relative;
+      background: #161618;
+      border: 1px solid #303036;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .nb-code-card pre {
+      margin: 0;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #f1f3f4;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .nb-cell-copy {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    .nb-code-card:hover .nb-cell-copy { opacity: 1; }
+    .nb-cell-out {
+      margin: 8px 0 0 68px;
+      padding: 8px 12px;
+      background: #252528;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #d8dee9;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .nb-md-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #d8dee9;
+      white-space: pre-wrap;
+    }
+    .tok-kw { color: #56d364; font-weight: 600; }
+    .tok-str { color: #e08a5b; }
+    .tok-num { color: #79c0ff; }
+    .tok-com { color: #6e7681; font-style: italic; }
+
+    /* Input & Output Sub-views */
+    .runtime-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .input-section {
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .input-section-head {
+      padding: 8px 12px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+    }
+    .input-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .input-item:last-child { border-bottom: 0; }
+    .output-scroll-table {
+      max-height: 300px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .output-scroll-table table th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-2);
+      z-index: 1;
+    }
+    .nowrap { white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -798,39 +964,58 @@
             Click any notebook to inspect its versions, live stdout/stderr logs, and output previews.
           </div>
           <div id="inspectorContent" class="panel hidden">
-            <div class="panel-head">
-              <div class="btn-row">
-                <span id="logViewerTitle" style="text-transform:none;font-family:var(--mono);color:var(--text)">Inspector</span>
-                <select id="nbVersionSelect" class="control" aria-label="Notebook version" style="padding:3px 10px;font-size:11px">
-                  <option value="latest">Latest</option>
-                </select>
-                <span id="logStatusBadge" class="badge">...</span>
+            <div class="insp-head">
+              <div class="insp-top">
+                <div class="btn-row">
+                  <span id="logViewerTitle" style="font-family:var(--mono);font-size:13px;font-weight:600;color:var(--text)">Inspector</span>
+                  <select id="nbVersionSelect" class="control" aria-label="Notebook version" style="padding:3px 10px;font-size:11px">
+                    <option value="latest">Latest</option>
+                  </select>
+                  <span id="logStatusBadge" class="badge">...</span>
+                </div>
+                <div class="btn-row">
+                  <button id="btnRefreshLogs" class="sm" type="button">Refresh</button>
+                  <button id="btnDownloadLogOutput" class="sm" type="button" title="Save files to ~/kaggle-outputs">Download</button>
+                  <a id="nbKaggleLink" class="btn-link" href="#" target="_blank" rel="noopener noreferrer">Kaggle ↗</a>
+                </div>
               </div>
-              <div class="log-controls">
-                <div class="filter-pills" role="group" aria-label="Inspector view">
-                  <button id="btnSubViewLogs" type="button" class="active" onclick="setInspectorView('logs')">Logs</button>
-                  <button id="btnSubViewOutputs" type="button" onclick="setInspectorView('outputs')">Outputs <span id="outputsCount">0</span></button>
-                </div>
-                <div id="logStreamFilterPills" class="filter-pills" role="group" aria-label="Stream filter">
-                  <button type="button" class="active" data-stream="all" onclick="setLogFilter('all')">All</button>
-                  <button type="button" data-stream="stdout" onclick="setLogFilter('stdout')">stdout</button>
-                  <button type="button" data-stream="stderr" onclick="setLogFilter('stderr')">stderr</button>
-                </div>
-                <label id="logAutoWrap" class="checkbox-row" style="font-size:12px;text-transform:none;letter-spacing:0">
-                  <input id="chkAutoRefreshLogs" type="checkbox" />
-                  <span>Auto (15s)</span>
-                </label>
-                <button id="btnRefreshLogs" class="sm" type="button">Refresh</button>
-                <button id="btnCopyLogs" class="sm" type="button">Copy</button>
-                <button id="btnDownloadLogOutput" class="sm" type="button" title="Save files to ~/kaggle-outputs">Download</button>
-                <a id="nbKaggleLink" class="btn-link" href="#" target="_blank" rel="noopener noreferrer">Kaggle ↗</a>
+              <div class="k-tabs" role="tablist" aria-label="Notebook sections">
+                <button id="btnSubViewNotebook" type="button" class="k-tab active" onclick="setInspectorView('notebook')">Notebook</button>
+                <button id="btnSubViewInput" type="button" class="k-tab" onclick="setInspectorView('input')">Input <span id="inputsCount" class="badge">0</span></button>
+                <button id="btnSubViewOutputs" type="button" class="k-tab" onclick="setInspectorView('outputs')">Output <span id="outputsCount" class="badge">0</span></button>
+                <button id="btnSubViewLogs" type="button" class="k-tab" onclick="setInspectorView('logs')">Logs</button>
               </div>
             </div>
             <div class="panel-body">
-              <div id="logTerminal" class="log-terminal"></div>
+              <div id="nbCodeView" class="insp-scroll"></div>
+
+              <div id="nbInputView" class="insp-scroll hidden"></div>
+
               <div id="outputsView" class="hidden">
-                <div id="outputsFileList"></div>
+                <div class="toolbar" style="margin-bottom:10px">
+                  <input id="outputFilterInput" class="control" placeholder="Filter output files..." autocomplete="off" />
+                  <span id="outputFilterMeta" style="font-size:12px;color:var(--muted);font-family:var(--mono)"></span>
+                </div>
+                <div id="outputsFileList" class="output-scroll-table"></div>
                 <div id="outputPreviewBox" class="preview-box hidden"></div>
+              </div>
+
+              <div id="nbLogsView" class="hidden">
+                <div class="toolbar" style="margin-bottom:10px">
+                  <div id="logStreamFilterPills" class="filter-pills" role="group" aria-label="Stream filter">
+                    <button type="button" class="active" data-stream="all" onclick="setLogFilter('all')">All</button>
+                    <button type="button" data-stream="stdout" onclick="setLogFilter('stdout')">stdout</button>
+                    <button type="button" data-stream="stderr" onclick="setLogFilter('stderr')">stderr</button>
+                  </div>
+                  <div class="btn-row">
+                    <label id="logAutoWrap" class="checkbox-row" style="font-size:12px">
+                      <input id="chkAutoRefreshLogs" type="checkbox" />
+                      <span>Auto (15s)</span>
+                    </label>
+                    <button id="btnCopyLogs" class="sm" type="button">Copy Logs</button>
+                  </div>
+                </div>
+                <div id="logTerminal" class="log-terminal"></div>
               </div>
             </div>
           </div>
@@ -984,12 +1169,16 @@
         profile: null,
         version: 'latest',
         versions: [],
-        subView: 'logs',
+        subView: 'notebook',
         status: null,
+        cells: [],
+        inputs: { datasets: [], kernels: [], competitions: [], models: [] },
+        runtime: {},
         entries: [],
         rawText: '',
         filter: 'all',
         files: [],
+        outputFilter: '',
         preview: null,
         timer: null,
       },
@@ -1645,14 +1834,122 @@
 
     function setInspectorView(view) {
       state.logViewer.subView = view;
-      const isLogs = view === 'logs';
-      document.getElementById('btnSubViewLogs').classList.toggle('active', isLogs);
-      document.getElementById('btnSubViewOutputs').classList.toggle('active', !isLogs);
-      document.getElementById('logStreamFilterPills').classList.toggle('hidden', !isLogs);
-      document.getElementById('logAutoWrap').classList.toggle('hidden', !isLogs);
-      document.getElementById('btnCopyLogs').classList.toggle('hidden', !isLogs);
-      document.getElementById('logTerminal').classList.toggle('hidden', !isLogs);
-      document.getElementById('outputsView').classList.toggle('hidden', isLogs);
+      document.getElementById('btnSubViewNotebook').classList.toggle('active', view === 'notebook');
+      document.getElementById('btnSubViewInput').classList.toggle('active', view === 'input');
+      document.getElementById('btnSubViewOutputs').classList.toggle('active', view === 'outputs');
+      document.getElementById('btnSubViewLogs').classList.toggle('active', view === 'logs');
+      document.getElementById('nbCodeView').classList.toggle('hidden', view !== 'notebook');
+      document.getElementById('nbInputView').classList.toggle('hidden', view !== 'input');
+      document.getElementById('outputsView').classList.toggle('hidden', view !== 'outputs');
+      document.getElementById('nbLogsView').classList.toggle('hidden', view !== 'logs');
+    }
+
+    const _PY_KEYWORDS = new Set([
+      'False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break',
+      'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally',
+      'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal',
+      'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield',
+      'print', 'len', 'range', 'open', 'sum', 'int', 'float', 'str', 'list', 'dict', 'set'
+    ]);
+
+    function highlightPython(code) {
+      const tokenRe = /(#[^\n]*|f?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b\d[\d_]*(?:\.\d[\d_]*)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+      let out = '';
+      let last = 0;
+      const text = String(code ?? '');
+      for (const m of text.matchAll(tokenRe)) {
+        if (m.index > last) {
+          out += esc(text.slice(last, m.index));
+        }
+        const tok = m[0];
+        if (tok.startsWith('#')) {
+          out += `<span class="tok-com">${esc(tok)}</span>`;
+        } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('f"') || tok.startsWith("f'")) {
+          out += `<span class="tok-str">${esc(tok)}</span>`;
+        } else if (/^\d/.test(tok)) {
+          out += `<span class="tok-num">${esc(tok)}</span>`;
+        } else if (_PY_KEYWORDS.has(tok)) {
+          out += `<span class="tok-kw">${esc(tok)}</span>`;
+        } else {
+          out += esc(tok);
+        }
+        last = m.index + tok.length;
+      }
+      if (last < text.length) out += esc(text.slice(last));
+      return out;
+    }
+
+    function renderNotebookCells() {
+      const container = document.getElementById('nbCodeView');
+      const cells = state.logViewer.cells || [];
+      if (!cells.length) {
+        container.innerHTML = '<div style="color:var(--muted);padding:12px 0">No notebook cells available.</div>';
+        return;
+      }
+      container.innerHTML = cells.map((c, idx) => {
+        if (c.cell_type !== 'code') {
+          return `<div class="nb-cell">
+            <div class="nb-gutter">MD</div>
+            <div class="nb-md-card">${esc(c.source)}</div>
+          </div>`;
+        }
+        const n = c.execution_count ?? (idx + 1);
+        const outs = (c.outputs || []).filter(Boolean).map(o => `<div class="nb-cell-out">${esc(o)}</div>`).join('');
+        return `<div>
+          <div class="nb-cell">
+            <div class="nb-gutter">In [${esc(String(n))}]:</div>
+            <div class="nb-code-card">
+              <button class="sm nb-cell-copy" type="button" onclick="copyCellSource(${idx})">Copy</button>
+              <pre><code>${highlightPython(c.source)}</code></pre>
+            </div>
+          </div>
+          ${outs}
+        </div>`;
+      }).join('');
+    }
+
+    async function copyCellSource(idx) {
+      const cell = (state.logViewer.cells || [])[idx];
+      if (!cell) return;
+      await navigator.clipboard.writeText(cell.source || '');
+      toast('Copied cell code');
+    }
+
+    function renderNotebookInputs() {
+      const container = document.getElementById('nbInputView');
+      const inp = state.logViewer.inputs || {};
+      const rt = state.logViewer.runtime || {};
+      const groups = [
+        { title: 'Datasets', items: inp.datasets || [], prefix: 'https://www.kaggle.com/datasets/' },
+        { title: 'Notebooks', items: inp.kernels || [], prefix: 'https://www.kaggle.com/code/' },
+        { title: 'Competitions', items: inp.competitions || [], prefix: 'https://www.kaggle.com/competitions/' },
+        { title: 'Models', items: inp.models || [], prefix: 'https://www.kaggle.com/models/' },
+      ];
+      const totalInputs = groups.reduce((acc, g) => acc + g.items.length, 0);
+      document.getElementById('inputsCount').textContent = String(totalInputs);
+
+      const accel = rt.enable_gpu ? 'GPU' : (rt.enable_tpu ? 'TPU' : 'CPU');
+      const rtHtml = `<div class="runtime-pills">
+        <span class="badge ${rt.enable_gpu || rt.enable_tpu ? 'accent' : ''}">${esc(accel)}</span>
+        <span class="badge">${esc(rt.language || 'python')} · ${esc(rt.kernel_type || 'notebook')}</span>
+        <span class="badge">${rt.enable_internet ? 'Internet On' : 'Internet Off'}</span>
+        <span class="badge">${rt.is_private ? 'Private' : 'Public'}</span>
+      </div>`;
+
+      const nonEmpty = groups.filter(g => g.items.length > 0);
+      if (!nonEmpty.length) {
+        container.innerHTML = rtHtml + '<div style="color:var(--muted);padding:8px 0">No external datasets, notebooks, competitions, or models attached.</div>';
+        return;
+      }
+      container.innerHTML = rtHtml + nonEmpty.map(g => `
+        <div class="input-section">
+          <div class="input-section-head">${esc(g.title)} (${g.items.length})</div>
+          ${g.items.map(slug => `<div class="input-item">
+            <span>${esc(slug)}</span>
+            <a class="btn-link" href="${esc(g.prefix + slug)}" target="_blank" rel="noopener noreferrer">Open ↗</a>
+          </div>`).join('')}
+        </div>
+      `).join('');
     }
 
     function formatFileSize(bytes) {
@@ -1664,21 +1961,26 @@
     }
 
     function renderOutputFiles() {
-      const files = state.logViewer.files || [];
-      document.getElementById('outputsCount').textContent = String(files.length);
+      const allFiles = state.logViewer.files || [];
+      document.getElementById('outputsCount').textContent = String(allFiles.length);
+      const q = (state.logViewer.outputFilter || '').trim().toLowerCase();
+      const files = q ? allFiles.filter(f => f.name.toLowerCase().includes(q)) : allFiles;
+      document.getElementById('outputFilterMeta').textContent = q
+        ? `${files.length} / ${allFiles.length} files`
+        : `${allFiles.length} file(s)`;
       const listEl = document.getElementById('outputsFileList');
       if (!files.length) {
-        listEl.innerHTML = '<div style="color:var(--muted);padding:8px 0">No output files for this version.</div>';
+        listEl.innerHTML = '<div style="color:var(--muted);padding:14px;">No matching output files for this version.</div>';
         return;
       }
       listEl.innerHTML = `<table>
-        <thead><tr><th>File</th><th>Size</th><th>Created</th><th style="text-align:right">View</th></tr></thead>
+        <thead><tr><th>File</th><th class="nowrap">Size</th><th class="nowrap">Created</th><th style="text-align:right">View</th></tr></thead>
         <tbody>
           ${files.map(f => `<tr>
             <td class="mono">${esc(f.name)}</td>
-            <td class="mono">${esc(formatFileSize(f.size))}</td>
-            <td class="mono" style="font-size:11px;color:var(--muted)">${esc(f.creationDate || '-')}</td>
-            <td style="text-align:right">
+            <td class="mono nowrap">${esc(formatFileSize(f.size))}</td>
+            <td class="mono nowrap" style="font-size:11px;color:var(--muted)">${esc(f.creationDate || '-')}</td>
+            <td class="nowrap" style="text-align:right">
               ${f.previewable
                 ? `<button class="sm" type="button" onclick="previewOutputFile('${esc(f.name)}')">Preview</button>`
                 : '<span class="badge">Binary</span>'}
@@ -1804,11 +2106,17 @@
       document.getElementById('nbKaggleLink').href = kaggleHref;
       document.getElementById('inspectorEmpty').classList.add('hidden');
       document.getElementById('inspectorContent').classList.remove('hidden');
+      setInspectorView(state.logViewer.subView || 'notebook');
       try {
         if (isNewKernel || !state.logViewer.versions.length) {
-          const verRes = await api('/api/kernels/versions', { method: 'POST', body: { profile, ref } }).catch(() => ({ versions: [] }));
-          state.logViewer.versions = verRes.versions || [];
+          const detailRes = await api('/api/kernels/detail', { method: 'POST', body: { profile, ref } }).catch(() => ({ versions: [], cells: [], inputs: {}, runtime: {} }));
+          state.logViewer.versions = detailRes.versions || [];
+          state.logViewer.cells = detailRes.cells || [];
+          state.logViewer.inputs = detailRes.inputs || { datasets: [], kernels: [], competitions: [], models: [] };
+          state.logViewer.runtime = detailRes.runtime || {};
           renderVersionSelect(state.logViewer.versions, state.logViewer.version);
+          renderNotebookCells();
+          renderNotebookInputs();
         }
         await loadVersionInspectorData();
       } catch (err) {
@@ -1837,6 +2145,11 @@
       state.logViewer.preview = null;
       renderOutputPreview();
       loadVersionInspectorData().catch(e => toast(e.message, 'err'));
+    });
+
+    document.getElementById('outputFilterInput').addEventListener('input', (ev) => {
+      state.logViewer.outputFilter = ev.target.value;
+      renderOutputFiles();
     });
 
     document.getElementById('nbProfileSelect').addEventListener('change', (ev) => {

@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from kgm import __version__
 from kgm.kernels import (
     download_kernel_output,
+    get_kernel_detail,
     get_kernel_logs,
     get_kernel_status,
     get_kernel_versions,
@@ -293,6 +294,15 @@ def _make_handler(session_token: str) -> type[BaseHTTPRequestHandler]:
                     if not profile:
                         raise ProfileError("Missing profile")
                     self._send_json(HTTPStatus.OK, get_kernel_versions(profile, ref))
+                    return
+
+                if method == "POST" and path == "/api/kernels/detail":
+                    body = self._read_json_body()
+                    profile = str(body.get("profile") or current() or "").strip()
+                    ref = str(body.get("ref") or "").strip()
+                    if not profile:
+                        raise ProfileError("Missing profile")
+                    self._send_json(HTTPStatus.OK, get_kernel_detail(profile, ref))
                     return
 
                 if method == "POST" and path == "/api/kernels/status":
