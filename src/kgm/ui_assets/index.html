@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="kgm-token" content="{{KGM_TOKEN}}" />
+  <title>kaggle manager (kgm) — Accounts &amp; Secrets</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect x='4' y='4' width='120' height='120' rx='28' fill='%230B0F17' stroke='%2320BEFF' stroke-width='4'/%3E%3Crect x='31' y='28' width='14' height='72' rx='7' fill='%2320BEFF'/%3E%3Cpath d='M51 64L84 31c3-3 8-3 11 0s3 8 0 11L67 70 51 64z' fill='%2320BEFF'/%3E%3Cpath d='M52 60l14-4 30 30c3 3 3 8 0 11s-8 3-11 0L52 60z' fill='%2320BEFF'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121824;
+      --surface-2: #1a2232;
+      --border: #263147;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #20beff;
+      --accent-dim: rgba(32, 190, 255, 0.14);
+      --ok: #2ea043;
+      --ok-dim: rgba(46, 160, 67, 0.16);
+      --danger: #f85149;
+      --danger-dim: rgba(248, 81, 73, 0.14);
+      --warn: #d29922;
+      --warn-dim: rgba(210, 153, 34, 0.16);
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(900px 340px at 15% -5%, rgba(32, 190, 255, 0.08), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .top-stripe {
+      height: 3px;
+      width: 100%;
+      background: linear-gradient(90deg, #20beff, #56d8ff 40%, #0b8fd8 80%, transparent);
+    }
+
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 22px 20px 64px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 22px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo-svg {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 4px 12px rgba(32, 190, 255, 0.18));
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+    }
+    .wordmark-k { color: var(--accent); }
+    .wordmark-m { color: var(--text); }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+    }
+    .badge.accent { color: var(--accent); background: var(--accent-dim); border-color: rgba(32, 190, 255, 0.35); }
+    .badge.ok { color: #56d364; background: var(--ok-dim); border-color: rgba(46, 160, 67, 0.4); }
+    .badge.warn { color: #e3b341; background: var(--warn-dim); border-color: rgba(210, 153, 34, 0.4); }
+    .badge.danger { color: #ff7b72; background: var(--danger-dim); border-color: rgba(248, 81, 73, 0.4); }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .store-pill {
+      max-width: 280px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 999px;
+      width: fit-content;
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--surface-2);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px rgba(32, 190, 255, 0.3);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    button, .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, opacity 0.15s;
+    }
+    button:hover:not(:disabled) { border-color: #3f5070; background: #212b3f; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent);
+      color: #05131c;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.primary:hover:not(:disabled) {
+      background: #47cbff;
+      border-color: #47cbff;
+      box-shadow: 0 0 14px rgba(32, 190, 255, 0.25);
+    }
+    button.danger { color: #ff7b72; border-color: rgba(248, 81, 73, 0.35); background: var(--danger-dim); }
+    button.danger:hover:not(:disabled) { background: rgba(248, 81, 73, 0.24); }
+    button.sm { padding: 5px 12px; font-size: 12px; border-radius: 999px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+
+    .account-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      transition: border-color 0.15s;
+    }
+    .account-row.active-row {
+      border-color: rgba(32, 190, 255, 0.48);
+      box-shadow: inset 3px 0 0 var(--accent);
+      background: linear-gradient(90deg, rgba(32, 190, 255, 0.07), var(--surface) 42%);
+    }
+    .account-info { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
+    .account-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .account-name { font-weight: 600; font-size: 15px; font-family: var(--mono); }
+    .account-sub { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+    .account-error { font-size: 12px; color: #ff7b72; margin-top: 2px; }
+    .account-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+    .quota-strip {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .quota-chip {
+      flex: 1 1 220px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .quota-chip-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .quota-res { font-weight: 700; font-family: var(--mono); color: var(--text); }
+    .quota-hours { font-family: var(--mono); font-weight: 600; color: var(--accent); }
+    .quota-hours.low { color: #e3b341; }
+    .quota-hours.empty { color: #ff7b72; }
+    .quota-bar {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #0b0d12;
+      overflow: hidden;
+    }
+    .quota-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+    .quota-bar-fill.low { background: var(--warn); }
+    .quota-bar-fill.empty { background: var(--danger); }
+    .quota-meta {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+    }
+
+    .panel {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+    }
+    .panel-body { padding: 14px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    tr:last-child td { border-bottom: 0; }
+    td.mono { font-family: var(--mono); }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .preset-chip {
+      border: 1px dashed var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .preset-chip:hover { border-color: var(--accent); color: var(--accent); border-style: solid; }
+    .preset-chip.saved { border-style: solid; border-color: rgba(46, 160, 67, 0.4); color: #56d364; }
+
+    .empty {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--muted);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    .empty strong { color: var(--text); display: block; margin-bottom: 4px; }
+
+    .hidden { display: none !important; }
+
+    /* Modal */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 10, 0.72);
+      backdrop-filter: blur(3px);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      z-index: 40;
+    }
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+    .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+    .modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .field input, .field textarea {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-family: var(--mono);
+      font-size: 13px;
+      outline: none;
+    }
+    .field input:focus, .field textarea:focus { border-color: var(--accent); }
+    .input-group { display: flex; gap: 6px; }
+    .input-group input { flex: 1; }
+
+    .seg {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      justify-content: center;
+      padding: 6px 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .seg button.active { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    pre.codebox {
+      margin: 0;
+      padding: 12px;
+      background: #07090d;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #a5d6ff;
+    }
+
+    .toast-wrap {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 60;
+    }
+    .toast {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      max-width: 360px;
+    }
+    .toast.ok { border-color: rgba(46, 160, 67, 0.55); }
+    .toast.err { border-color: rgba(248, 81, 73, 0.6); color: #ff7b72; }
+  </style>
+</head>
+<body>
+  <div class="top-stripe"></div>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <svg class="logo-svg" viewBox="0 0 128 128" fill="none" aria-label="kgm logo">
+          <defs>
+            <linearGradient id="uiLogoBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#141E30"/>
+              <stop offset="100%" stop-color="#090D16"/>
+            </linearGradient>
+            <linearGradient id="uiLogoCyan" x1="28" y1="24" x2="100" y2="104" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#56D8FF"/>
+              <stop offset="55%" stop-color="#20BEFF"/>
+              <stop offset="100%" stop-color="#0B8FD8"/>
+            </linearGradient>
+          </defs>
+          <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#uiLogoBg)" stroke="#20BEFF" stroke-opacity="0.45" stroke-width="2"/>
+          <rect x="31" y="28" width="14" height="72" rx="7" fill="url(#uiLogoCyan)"/>
+          <path d="M51 64 L84 31 C87 28 92 28 95 31 C98 34 98 39 95 42 L67 70 L51 64 Z" fill="url(#uiLogoCyan)"/>
+          <path d="M52 60 L66 56 L96 86 C99 89 99 94 96 97 C93 100 88 100 85 97 L52 60 Z" fill="url(#uiLogoCyan)" fill-opacity="0.86"/>
+          <circle cx="91" cy="36" r="5" fill="#E6EDF3"/>
+          <circle cx="91" cy="92" r="4" fill="#56D364"/>
+        </svg>
+        <div>
+          <h1><span class="wordmark-k">kaggle</span><span class="wordmark-m">manager</span></h1>
+        </div>
+        <span class="badge accent">kgm</span>
+        <span id="versionBadge" class="badge">v...</span>
+      </div>
+      <div class="header-meta">
+        <span id="activePill" class="badge accent">Active: (none)</span>
+        <span id="storePill" class="store-pill" title="Profile &amp; secrets directory">...</span>
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist">
+      <button id="tabAccountsBtn" class="tab-btn active" type="button">
+        Kaggle Accounts <span id="accountsCount" class="badge">0</span>
+      </button>
+      <button id="tabSecretsBtn" class="tab-btn" type="button">
+        Secret Keys <span id="secretsCount" class="badge">0</span>
+      </button>
+    </div>
+
+    <!-- TAB 1: KAGGLE ACCOUNTS -->
+    <section id="tabAccounts">
+      <div class="toolbar">
+        <div class="btn-row">
+          <button id="btnAddAccount" class="primary" type="button">+ Add Account</button>
+          <button id="btnDoctor" type="button">Run Doctor</button>
+          <button id="btnQuota" type="button">Check All Quotas</button>
+        </div>
+        <div class="btn-row">
+          <button id="btnRefreshAccounts" type="button">Refresh</button>
+        </div>
+      </div>
+
+      <div id="accountsList" class="stack"></div>
+
+      <div id="doctorPanel" class="panel hidden">
+        <div class="panel-head">
+          <span>Doctor Diagnostics</span>
+          <button class="sm" type="button" onclick="hidePanel('doctorPanel')">Close</button>
+        </div>
+        <div id="doctorBody" class="panel-body"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SECRET KEYS -->
+    <section id="tabSecrets" class="hidden">
+      <div class="toolbar">
+        <div class="btn-row">
+          <button id="btnAddSecret" class="primary" type="button">+ Add Custom Key</button>
+          <button id="btnCopyDotenv" type="button">Copy .env</button>
+          <button id="btnCopyExports" type="button">Copy shell exports</button>
+        </div>
+        <div class="btn-row">
+          <button id="btnRefreshSecrets" type="button">Refresh</button>
+        </div>
+      </div>
+
+      <div id="presetBar" class="preset-bar"></div>
+      <div id="secretsList" class="card"></div>
+    </section>
+  </div>
+
+  <!-- MODAL: ADD/UPDATE ACCOUNT -->
+  <div id="accountModal" class="backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 id="accountModalTitle">Add Kaggle Account</h2>
+        <button class="sm" type="button" onclick="closeModal('accountModal')">✕</button>
+      </div>
+      <form id="accountForm">
+        <div class="modal-body">
+          <div class="field">
+            <label for="accName">Profile Name</label>
+            <input id="accName" required placeholder="e.g. lab, personal, work" autocomplete="off" />
+          </div>
+
+          <div class="seg" role="group">
+            <button type="button" class="active" data-mode="token" onclick="setAccountMode('token')">KGAT Token</button>
+            <button type="button" data-mode="legacy" onclick="setAccountMode('legacy')">Legacy Key</button>
+            <button type="button" data-mode="raw" onclick="setAccountMode('raw')">Import File</button>
+          </div>
+
+          <div id="modeTokenFields" class="field">
+            <label for="accToken">API Token (KGAT_...)</label>
+            <input id="accToken" type="password" placeholder="KGAT_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+          </div>
+
+          <div id="modeLegacyFields" class="stack hidden">
+            <div class="field">
+              <label for="accUsername">Kaggle Username</label>
+              <input id="accUsername" placeholder="username" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="accKey">Legacy API Key (32 hex chars)</label>
+              <input id="accKey" type="password" placeholder="32-character hex key" autocomplete="off" />
+            </div>
+          </div>
+
+          <div id="modeRawFields" class="stack hidden">
+            <div class="field">
+              <label for="accFile">Select kaggle.json or access_token</label>
+              <input id="accFile" type="file" accept=".json,.txt,*" />
+            </div>
+            <div class="field">
+              <label for="accRaw">Or paste file contents</label>
+              <textarea id="accRaw" rows="3" placeholder='KGAT_... or {"username":"...","key":"..."}'></textarea>
+            </div>
+          </div>
+
+          <label class="checkbox-row">
+            <input id="accForce" type="checkbox" />
+            <span>Overwrite existing profile credentials (--force)</span>
+          </label>
+        </div>
+        <div class="modal-foot">
+          <button type="button" onclick="closeModal('accountModal')">Cancel</button>
+          <button type="submit" class="primary">Save Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD/EDIT SECRET -->
+  <div id="secretModal" class="backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 id="secretModalTitle">Add Secret Key</h2>
+        <button class="sm" type="button" onclick="closeModal('secretModal')">✕</button>
+      </div>
+      <form id="secretForm">
+        <div class="modal-body">
+          <div class="field">
+            <label for="secKey">Environment Variable Name</label>
+            <input id="secKey" required placeholder="GITHUB_TOKEN" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="secLabel">Label</label>
+            <input id="secLabel" placeholder="GitHub Token" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="secValue">Secret Value</label>
+            <div class="input-group">
+              <input id="secValue" type="password" required placeholder="Paste token or API key" autocomplete="off" />
+              <button type="button" id="btnToggleSecVis" class="sm">Show</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" onclick="closeModal('secretModal')">Cancel</button>
+          <button type="submit" class="primary">Save Secret</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ENV SNIPPET -->
+  <div id="envModal" class="backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 id="envModalTitle">Shell Environment</h2>
+        <button class="sm" type="button" onclick="closeModal('envModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <pre id="envCode" class="codebox"></pre>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeModal('envModal')">Close</button>
+        <button type="button" class="primary" onclick="copyEnvCode()">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRM -->
+  <div id="confirmModal" class="backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 id="confirmTitle">Confirm</h2>
+        <button class="sm" type="button" onclick="closeModal('confirmModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmText" style="margin: 0;"></p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeModal('confirmModal')">Cancel</button>
+        <button id="confirmOkBtn" type="button" class="danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toast-wrap"></div>
+
+  <script>
+    const TOKEN = document.querySelector('meta[name="kgm-token"]').getAttribute('content');
+    let state = {
+      profiles: [],
+      active: null,
+      secrets: [],
+      presets: [],
+      quotas: {},
+      accountMode: 'token',
+      revealed: {},
+      confirmCb: null,
+    };
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function toast(msg, kind = 'ok') {
+      const wrap = document.getElementById('toasts');
+      const el = document.createElement('div');
+      el.className = `toast ${kind}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
+
+    async function api(path, options = {}) {
+      const headers = { 'X-KGM-Token': TOKEN, ...(options.headers || {}) };
+      if (options.body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await fetch(path, {
+        ...options,
+        headers,
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+      return data;
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function hidePanel(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function askConfirm(title, text, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmText').textContent = text;
+      state.confirmCb = onOk;
+      openModal('confirmModal');
+    }
+    document.getElementById('confirmOkBtn').addEventListener('click', async () => {
+      const cb = state.confirmCb;
+      closeModal('confirmModal');
+      if (cb) await cb();
+    });
+
+    function switchTab(tab) {
+      const isAcc = tab === 'accounts';
+      document.getElementById('tabAccounts').classList.toggle('hidden', !isAcc);
+      document.getElementById('tabSecrets').classList.toggle('hidden', isAcc);
+      document.getElementById('tabAccountsBtn').classList.toggle('active', isAcc);
+      document.getElementById('tabSecretsBtn').classList.toggle('active', !isAcc);
+    }
+    document.getElementById('tabAccountsBtn').addEventListener('click', () => switchTab('accounts'));
+    document.getElementById('tabSecretsBtn').addEventListener('click', () => switchTab('secrets'));
+
+    async function loadOverview() {
+      const info = await api('/api/overview');
+      document.getElementById('versionBadge').textContent = `v${info.version}`;
+      document.getElementById('storePill').textContent = info.store_path;
+      document.getElementById('storePill').title = info.store_path;
+      document.getElementById('activePill').textContent = `Active: ${info.active_profile || '(none)'}`;
+      state.presets = info.presets || [];
+    }
+
+    async function loadProfiles() {
+      const data = await api('/api/profiles');
+      state.profiles = data.profiles || [];
+      state.active = data.active;
+      document.getElementById('accountsCount').textContent = String(state.profiles.length);
+      document.getElementById('activePill').textContent = `Active: ${state.active || '(none)'}`;
+      renderProfiles();
+    }
+
+    function parseHours(val) {
+      const n = parseFloat(String(val ?? '').replace(/[^0-9.]/g, ''));
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function renderQuotaStrip(name) {
+      const q = state.quotas[name];
+      if (!q) return '';
+      if (q.loading) {
+        return '<div class="quota-strip"><div class="quota-meta">Checking GPU / TPU quota...</div></div>';
+      }
+      if (q.error) {
+        return `<div class="quota-strip"><div class="account-error">${esc(q.error)}</div></div>`;
+      }
+      const entries = q.entries || [];
+      if (!entries.length) return '';
+      return '<div class="quota-strip">' + entries.map(r => {
+        if (r.error) {
+          return `<div class="quota-chip"><div class="account-error">${esc(r.error)}</div></div>`;
+        }
+        const rem = parseHours(r.remaining);
+        const tot = parseHours(r.total);
+        const pct = (rem !== null && tot && tot > 0) ? Math.max(0, Math.min(100, (rem / tot) * 100)) : 0;
+        const tone = rem === 0 ? 'empty' : (pct < 20 ? 'low' : '');
+        return `
+          <div class="quota-chip">
+            <div class="quota-chip-head">
+              <span class="quota-res">${esc(r.resource)}</span>
+              <span class="quota-hours ${tone}">${esc(r.remaining)} / ${esc(r.total)} left</span>
+            </div>
+            <div class="quota-bar"><div class="quota-bar-fill ${tone}" style="width:${pct.toFixed(1)}%"></div></div>
+            <div class="quota-meta">Used: ${esc(r.used)} · Resets: ${esc(r.resets)}</div>
+          </div>`;
+      }).join('') + '</div>';
+    }
+
+    function renderProfiles() {
+      const container = document.getElementById('accountsList');
+      if (!state.profiles.length) {
+        container.innerHTML = `
+          <div class="empty">
+            <strong>No Kaggle accounts yet</strong>
+            Click "+ Add Account" to add a KGAT_ token, legacy kaggle.json, or import a credential file.
+          </div>`;
+        return;
+      }
+      container.innerHTML = state.profiles.map(p => {
+        const typeBadge = p.type === 'token'
+          ? '<span class="badge">KGAT token</span>'
+          : p.type === 'legacy'
+            ? '<span class="badge">legacy</span>'
+            : '<span class="badge danger">invalid</span>';
+        const activeBadge = p.active ? '<span class="badge ok">● Active</span>' : '';
+        const who = p.username ? `@${esc(p.username)}` : (p.type === 'token' ? 'API token' : 'invalid credentials');
+        const err = p.error ? `<div class="account-error">${esc(p.error)}</div>` : '';
+        const qLoading = state.quotas[p.name] && state.quotas[p.name].loading;
+        return `
+          <div class="account-row ${p.active ? 'active-row' : ''}">
+            <div class="account-top">
+              <div class="account-info">
+                <div class="account-title">
+                  <span class="account-name">${esc(p.name)}</span>
+                  ${typeBadge}
+                  ${activeBadge}
+                </div>
+                <div class="account-sub">${who}</div>
+                ${err}
+              </div>
+              <div class="btn-row">
+                ${p.active || p.type === 'invalid' ? '' : `<button class="sm primary" type="button" onclick="useProfile('${esc(p.name)}')">Use</button>`}
+                ${p.type === 'invalid' ? '' : `<button class="sm" type="button" ${qLoading ? 'disabled' : ''} onclick="checkSingleQuota('${esc(p.name)}')">${qLoading ? '...' : 'Quota'}</button>`}
+                ${p.type === 'invalid' ? '' : `<button class="sm" type="button" onclick="showEnv('${esc(p.name)}')">Env</button>`}
+                <button class="sm" type="button" onclick="openAccountModal('${esc(p.name)}')">Update</button>
+                <button class="sm danger" type="button" onclick="deleteProfile('${esc(p.name)}')">Delete</button>
+              </div>
+            </div>
+            ${renderQuotaStrip(p.name)}
+          </div>`;
+      }).join('');
+    }
+
+    function setAccountMode(mode) {
+      state.accountMode = mode;
+      document.querySelectorAll('#accountForm .seg button').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+      });
+      document.getElementById('modeTokenFields').classList.toggle('hidden', mode !== 'token');
+      document.getElementById('modeLegacyFields').classList.toggle('hidden', mode !== 'legacy');
+      document.getElementById('modeRawFields').classList.toggle('hidden', mode !== 'raw');
+    }
+
+    function openAccountModal(existingName = '') {
+      document.getElementById('accountForm').reset();
+      document.getElementById('accName').value = existingName;
+      document.getElementById('accForce').checked = Boolean(existingName);
+      document.getElementById('accountModalTitle').textContent = existingName
+        ? `Update Account: ${existingName}`
+        : 'Add Kaggle Account';
+      setAccountMode('token');
+      openModal('accountModal');
+    }
+
+    document.getElementById('accFile').addEventListener('change', (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { document.getElementById('accRaw').value = String(reader.result || ''); };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('accountForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const name = document.getElementById('accName').value.trim();
+      const force = document.getElementById('accForce').checked;
+      const payload = { name, mode: state.accountMode, force };
+      if (state.accountMode === 'token') {
+        payload.token = document.getElementById('accToken').value;
+      } else if (state.accountMode === 'legacy') {
+        payload.username = document.getElementById('accUsername').value;
+        payload.key = document.getElementById('accKey').value;
+      } else {
+        payload.raw = document.getElementById('accRaw').value;
+      }
+      try {
+        const res = await api('/api/profiles', { method: 'POST', body: payload });
+        closeModal('accountModal');
+        toast(`${res.updated ? 'Updated' : 'Added'} profile "${res.name}"`);
+        await loadProfiles();
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    });
+
+    async function useProfile(name) {
+      try {
+        await api(`/api/profiles/${encodeURIComponent(name)}/use`, { method: 'POST' });
+        toast(`Active profile set to "${name}"`);
+        await loadProfiles();
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    }
+
+    function deleteProfile(name) {
+      askConfirm('Delete Account', `Remove profile "${name}" and its stored credentials?`, async () => {
+        try {
+          await api(`/api/profiles/${encodeURIComponent(name)}`, { method: 'DELETE' });
+          toast(`Removed profile "${name}"`);
+          await loadProfiles();
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      });
+    }
+
+    async function showEnv(name) {
+      try {
+        const data = await api(`/api/profiles/${encodeURIComponent(name)}/env`);
+        document.getElementById('envModalTitle').textContent = `Shell Environment — ${data.name}`;
+        document.getElementById('envCode').textContent = data.shell;
+        openModal('envModal');
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    }
+
+    async function copyEnvCode() {
+      const text = document.getElementById('envCode').textContent;
+      await navigator.clipboard.writeText(text);
+      toast('Copied shell exports');
+    }
+
+    document.getElementById('btnDoctor').addEventListener('click', async () => {
+      try {
+        const data = await api('/api/profiles/doctor');
+        const body = document.getElementById('doctorBody');
+        const rows = data.diagnostics || [];
+        if (!rows.length) {
+          body.innerHTML = '<div style="color:var(--muted)">No profiles to check.</div>';
+        } else {
+          body.innerHTML = `<table><thead><tr><th>Profile</th><th>Type</th><th>Status</th><th>Details</th></tr></thead><tbody>` +
+            rows.map(d => `<tr>
+              <td class="mono">${esc(d.name)}</td>
+              <td class="mono">${esc(d.type)}</td>
+              <td>${d.ok ? '<span class="badge ok">OK</span>' : '<span class="badge warn">Issues</span>'}</td>
+              <td>${d.ok ? esc(d.username || 'api token') : d.issues.map(esc).join('<br>')}</td>
+            </tr>`).join('') + '</tbody></table>';
+        }
+        document.getElementById('doctorPanel').classList.remove('hidden');
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    });
+
+    async function checkSingleQuota(name) {
+      state.quotas[name] = { loading: true };
+      renderProfiles();
+      try {
+        const data = await api(`/api/profiles/${encodeURIComponent(name)}/quota`, { method: 'POST' });
+        state.quotas[name] = { entries: data.entries || [] };
+      } catch (err) {
+        state.quotas[name] = { error: err.message };
+        toast(err.message, 'err');
+      }
+      renderProfiles();
+    }
+
+    document.getElementById('btnQuota').addEventListener('click', async () => {
+      const btn = document.getElementById('btnQuota');
+      btn.disabled = true;
+      btn.textContent = 'Checking...';
+      for (const p of state.profiles) {
+        state.quotas[p.name] = { loading: true };
+      }
+      renderProfiles();
+      try {
+        const data = await api('/api/profiles/quota', { method: 'POST' });
+        const grouped = {};
+        for (const r of (data.entries || [])) {
+          if (!grouped[r.profile]) grouped[r.profile] = [];
+          grouped[r.profile].push(r);
+        }
+        for (const p of state.profiles) {
+          state.quotas[p.name] = { entries: grouped[p.name] || [] };
+        }
+        renderProfiles();
+      } catch (err) {
+        for (const p of state.profiles) {
+          delete state.quotas[p.name];
+        }
+        renderProfiles();
+        toast(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Check All Quotas';
+      }
+    });
+
+    // ---------------- SECRETS ----------------
+
+    async function loadSecrets() {
+      const data = await api('/api/secrets');
+      state.secrets = data.secrets || [];
+      state.presets = data.presets || state.presets;
+      document.getElementById('secretsCount').textContent = String(state.secrets.length);
+      renderPresets();
+      renderSecrets();
+    }
+
+    function renderPresets() {
+      const existingKeys = new Set(state.secrets.map(s => s.key));
+      const bar = document.getElementById('presetBar');
+      bar.innerHTML = state.presets.map(p => {
+        const saved = existingKeys.has(p.key);
+        return `<button type="button" class="preset-chip ${saved ? 'saved' : ''}" onclick="openSecretModal('${esc(p.key)}', '${esc(p.label)}', '${esc(p.placeholder)}')">
+          <span>${saved ? '✓' : '+'}</span>
+          <span>${esc(p.label)}</span>
+          <span style="color:var(--muted);font-family:var(--mono);font-size:11px">${esc(p.key)}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function renderSecrets() {
+      const container = document.getElementById('secretsList');
+      if (!state.secrets.length) {
+        container.innerHTML = `
+          <div class="empty" style="border:0;padding:24px;">
+            <strong>No secret keys stored yet</strong>
+            Click a quick preset above (GitHub, Hugging Face, W&amp;B, OpenAI, Gemini) or "+ Add Custom Key".
+          </div>`;
+        return;
+      }
+      container.innerHTML = `<table>
+        <thead><tr><th>Key</th><th>Label</th><th>Value</th><th>Updated</th><th style="text-align:right">Actions</th></tr></thead>
+        <tbody>
+          ${state.secrets.map(s => {
+            const rev = state.revealed[s.key];
+            const valDisplay = rev ? esc(rev) : esc(s.masked);
+            return `<tr>
+              <td class="mono">${esc(s.key)}</td>
+              <td>${esc(s.label)}</td>
+              <td class="mono" style="color:${rev ? 'var(--accent)' : 'var(--muted)'}">${valDisplay}</td>
+              <td class="mono" style="font-size:11px;color:var(--muted)">${esc((s.updated_at || '').replace('T', ' ').slice(0, 16) || '-')}</td>
+              <td style="text-align:right">
+                <div class="btn-row" style="justify-content:flex-end">
+                  <button class="sm" type="button" onclick="copySecret('${esc(s.key)}')">Copy</button>
+                  <button class="sm" type="button" onclick="toggleReveal('${esc(s.key)}')">${rev ? 'Hide' : 'Reveal'}</button>
+                  <button class="sm" type="button" onclick="openSecretModal('${esc(s.key)}', '${esc(s.label)}', '')">Edit</button>
+                  <button class="sm danger" type="button" onclick="deleteSecret('${esc(s.key)}')">Delete</button>
+                </div>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+    }
+
+    function openSecretModal(key = '', label = '', placeholder = '') {
+      document.getElementById('secretForm').reset();
+      const keyInput = document.getElementById('secKey');
+      const labelInput = document.getElementById('secLabel');
+      const valInput = document.getElementById('secValue');
+      keyInput.value = key;
+      labelInput.value = label;
+      valInput.type = 'password';
+      document.getElementById('btnToggleSecVis').textContent = 'Show';
+      valInput.placeholder = placeholder || 'Paste token or API key';
+      document.getElementById('secretModalTitle').textContent = key ? `Set ${key}` : 'Add Secret Key';
+      openModal('secretModal');
+    }
+
+    document.getElementById('btnToggleSecVis').addEventListener('click', () => {
+      const inp = document.getElementById('secValue');
+      const btn = document.getElementById('btnToggleSecVis');
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+    });
+
+    document.getElementById('secretForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const key = document.getElementById('secKey').value.trim();
+      const label = document.getElementById('secLabel').value.trim();
+      const value = document.getElementById('secValue').value;
+      try {
+        const res = await api('/api/secrets', { method: 'POST', body: { key, label, value } });
+        delete state.revealed[res.key];
+        closeModal('secretModal');
+        toast(`${res.updated ? 'Updated' : 'Saved'} secret ${res.key}`);
+        await loadSecrets();
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    });
+
+    async function toggleReveal(key) {
+      if (state.revealed[key]) {
+        delete state.revealed[key];
+        renderSecrets();
+        return;
+      }
+      try {
+        const res = await api(`/api/secrets/${encodeURIComponent(key)}/reveal`, { method: 'POST' });
+        state.revealed[key] = res.value;
+        renderSecrets();
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    }
+
+    async function copySecret(key) {
+      try {
+        const val = state.revealed[key] || (await api(`/api/secrets/${encodeURIComponent(key)}/reveal`, { method: 'POST' })).value;
+        await navigator.clipboard.writeText(val);
+        toast(`Copied ${key}`);
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    }
+
+    function deleteSecret(key) {
+      askConfirm('Delete Secret', `Remove secret "${key}"?`, async () => {
+        try {
+          await api(`/api/secrets/${encodeURIComponent(key)}`, { method: 'DELETE' });
+          delete state.revealed[key];
+          toast(`Removed ${key}`);
+          await loadSecrets();
+        } catch (err) {
+          toast(err.message, 'err');
+        }
+      });
+    }
+
+    async function copyAllSecrets(asExport) {
+      if (!state.secrets.length) {
+        toast('No secrets to copy', 'err');
+        return;
+      }
+      try {
+        const lines = [];
+        for (const s of state.secrets) {
+          const res = await api(`/api/secrets/${encodeURIComponent(s.key)}/reveal`, { method: 'POST' });
+          const escaped = "'" + String(res.value).replace(/'/g, "'\\''") + "'";
+          lines.push(asExport ? `export ${s.key}=${escaped}` : `${s.key}=${res.value}`);
+        }
+        await navigator.clipboard.writeText(lines.join('\n') + '\n');
+        toast(asExport ? 'Copied shell exports' : 'Copied .env block');
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    }
+
+    document.getElementById('btnAddAccount').addEventListener('click', () => openAccountModal(''));
+    document.getElementById('btnRefreshAccounts').addEventListener('click', () => loadProfiles().catch(e => toast(e.message, 'err')));
+    document.getElementById('btnAddSecret').addEventListener('click', () => openSecretModal('', '', ''));
+    document.getElementById('btnRefreshSecrets').addEventListener('click', () => loadSecrets().catch(e => toast(e.message, 'err')));
+    document.getElementById('btnCopyDotenv').addEventListener('click', () => copyAllSecrets(false));
+    document.getElementById('btnCopyExports').addEventListener('click', () => copyAllSecrets(true));
+
+    (async function init() {
+      if (window.location.hash === '#secrets') {
+        switchTab('secrets');
+      }
+      try {
+        await loadOverview();
+        await Promise.all([loadProfiles(), loadSecrets()]);
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    })();
+  </script>
+</body>
+</html>

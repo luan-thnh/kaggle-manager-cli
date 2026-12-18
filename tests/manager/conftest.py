@@ -27,4 +27,9 @@ def isolated_profile_store(tmp_path, monkeypatch):
     for key in list(os.environ):
         if key.startswith("KAGGLE_") or (key.startswith("KGM_") and key != "KGM_HOME"):
             monkeypatch.delenv(key, raising=False)
-    yield tmp_path / "profiles"
+    try:
+        yield tmp_path / "profiles"
+    finally:
+        for key in list(os.environ):
+            if key.startswith("KAGGLE_") or (key.startswith("KGM_") and key != "KGM_HOME"):
+                os.environ.pop(key, None)

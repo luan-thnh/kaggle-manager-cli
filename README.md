@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Kaggle Manager CLI (kgm)" width="100%" />
+</p>
+
 # Kaggle Manager CLI (`kgm`)
 
 Profile-aware Kaggle CLI: the **full official [Kaggle CLI](https://github.com/Kaggle/kaggle-cli)**
@@ -25,9 +29,10 @@ pipx install git+https://github.com/luan-thnh/kaggle-manager-cli
 python -m pip install .
 ```
 
-This installs `kgm` (alias `kaggle-manager`). It does not replace a `kaggle`
-binary you may already have; use `kgm` wherever you would use `kaggle`, plus
-profile selection.
+This installs `kgm` (alias `kaggle-manager`). **Prefer `pipx`** so the vendored
+`kaggle` package cannot be overwritten by an upstream `pip install -U kaggle`
+in the same environment (which would disable the managed-profile guard). Use
+`kgm` wherever you would use `kaggle`, plus profile selection.
 
 ## Profiles
 
@@ -87,6 +92,42 @@ Notes:
   (`path`, `competition`, ...) work and are stored per profile.
 * Sharing a private dataset/notebook with collaborators is not exposed by
   the upstream CLI; do it on the Kaggle website.
+
+## Local Web UI (`kgm ui`)
+
+Launch a Kaggle-themed local dark-mode dashboard to manage Kaggle accounts
+(add via `KGAT_` token, legacy key, or file upload, switch active profile, run
+Doctor, check **per-account GPU/TPU quota hours**, copy `env` exports) and
+essential developer secret keys:
+
+```bash
+kgm ui                                             # binds 127.0.0.1:8791 and opens browser
+kgm ui --port 9000 --no-browser
+```
+
+The UI server binds to `127.0.0.1` by default and protects every `/api/*` call
+with a per-session `X-KGM-Token` header and `Origin` check.
+
+### Kaggle Accounts & Inline GPU/TPU Quota
+
+![Kaggle Accounts UI](docs/assets/ui-accounts.png)
+
+### Essential Secret Keys Vault
+
+![Secret Keys UI](docs/assets/ui-secrets.png)
+
+## Essential Secret Keys (`kgm secrets`)
+
+Store common ML/dev tokens (`GITHUB_TOKEN`, `HF_TOKEN`, `WANDB_API_KEY`,
+`OPENAI_API_KEY`, `GEMINI_API_KEY`, or custom keys) alongside your profiles in
+`~/.config/kaggle-accounts/secrets.json` (`0600`):
+
+```bash
+kgm secrets set GITHUB_TOKEN                       # prompts without echoing
+kgm secrets list                                   # masked previews only
+eval "$(kgm secrets env)"                          # export all into current shell
+kgm secrets remove GITHUB_TOKEN
+```
 
 ## How isolation works
 

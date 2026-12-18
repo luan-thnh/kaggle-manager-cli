@@ -55,6 +55,7 @@ UPSTREAM_COMMANDS = (
 # Config keys that are credentials. Changing them inside a managed profile
 # would corrupt the profile, so they are managed only via `kgm accounts`.
 _CREDENTIAL_CONFIG_KEYS = {"username", "key", "token", "api_token", "apiToken"}
+_UPSTREAM_GLOBAL_FLAGS = {"-W", "--no-warn", "--debug"}
 
 
 class ProfileError(ValueError):
@@ -302,11 +303,105 @@ def _detect_file_credential(path: Path) -> tuple[str, object]:
     )
 
 
+def save_profile(name: str, kind: str, secret: object, *, force: bool = False) -> dict:
+    """Create or update a profile atomically with owner-only permissions."""
+    path = profile_path(name)
+    exists = path.is_dir()
+    if exists and not force:
+        # Validate the existing profile so the message is accurate either way.
+        try:
+            load_profile(name)
+        except ProfileError:
+            pass
+        raise ProfileError(f"Profile {name!r} already exists; pass --force to replace its credentials")
+
+    if kind == "token":
+        if not isinstance(secret, str) or not TOKEN_RE.fullmatch(secret.strip()):
+            raise ProfileError("Expected a modern KGAT_ API token (KGAT_ followed by 32 hex characters)")
+        normalized_secret: object = secret.strip()
+        username_out: str | None = None
+    elif kind == "legacy":
+        if not isinstance(secret, tuple) or len(secret) != 2:
+            raise ProfileError("Legacy credentials require (username, key)")
+        username, key = _validate_legacy(secret[0], secret[1], "input")
+        normalized_secret = (username, key)
+        username_out = username
+    else:
+        raise ProfileError(f"Unsupported profile type: {kind!r}")
+
+    _ensure_private_dir(root())
+    _ensure_private_dir(path)
+
+    # Preserve non-credential settings (path, competition, proxy, ...) that
+    # `kgm config set` may have stored in kaggle.json.
+    settings: dict = {}
+    json_file = path / "kaggle.json"
+    if json_file.is_file() and not json_file.is_symlink():
+        try:
+            existing = _parse_legacy_json(json_file.read_text(encoding="utf-8"), str(json_file))
+            settings = {k: v for k, v in existing.items() if k not in _CREDENTIAL_CONFIG_KEYS}
+        except (ProfileError, OSError, UnicodeDecodeError):
+            settings = {}
+
+    if kind == "token":
+        atomic_write(path / "access_token", str(normalized_secret) + "\n")
+        if settings:
+            atomic_write(json_file, json.dumps(settings, indent=2) + "\n")
+        elif json_file.exists() or json_file.is_symlink():
+            _remove_file(json_file)
+    else:
+        username, key = normalized_secret  # type: ignore[misc]
+        merged = {**settings, "username": username, "key": key}
+        atomic_write(json_file, json.dumps(merged, indent=2) + "\n")
+        token_file = path / "access_token"
+        if token_file.exists() or token_file.is_symlink():
+            _remove_file(token_file)
+
+    became_active = False
+    if current() is None:
+        _set_current(name)
+        became_active = True
+
+    return {
+        "name": name,
+        "type": kind,
+        "username": username_out,
+        "updated": exists,
+        "active": current() == name,
+        "became_active": became_active,
+    }
+
+
+def set_active_profile(name: str) -> str:
+    """Validate profile ``name`` and set it as the active default."""
+    load_profile(name)
+    _set_current(name)
+    return name
+
+
+def remove_profile(name: str) -> None:
+    """Delete profile ``name`` and clear ``.current`` if it owned the marker."""
+    path = profile_path(name)
+    if not path.is_dir():
+        raise ProfileError(f"Unknown profile: {name}")
+    # Compare against the raw marker, not current(): an invalid profile
+    # still owns the marker and it must be cleaned up with the profile.
+    was_current = _current_marker() == name
+    try:
+        shutil.rmtree(path)
+    except OSError as exc:
+        raise ProfileError(f"Cannot remove profile {name}: {exc.strerror or exc}") from exc
+    if was_current:
+        try:
+            (root() / ".current").unlink()
+        except OSError:
+            pass
+
+
 def _add_profile(args: argparse.Namespace) -> int:
     path = profile_path(args.name)
     exists = path.is_dir()
     if exists and not args.force:
-        # Validate the existing profile so the message is accurate either way.
         try:
             load_profile(args.name)
         except ProfileError:
@@ -325,48 +420,32 @@ def _add_profile(args: argparse.Namespace) -> int:
         key = getpass.getpass("Kaggle legacy API key: ").strip()
         kind, secret = "legacy", _validate_legacy(username, key, "input")
 
-    _ensure_private_dir(root())
-    _ensure_private_dir(path)
-
-    # Preserve non-credential settings (path, competition, proxy, ...) that
-    # `kgm config set` may have stored in kaggle.json.
-    settings: dict = {}
-    json_file = path / "kaggle.json"
-    if json_file.is_file() and not json_file.is_symlink():
-        try:
-            existing = _parse_legacy_json(json_file.read_text(encoding="utf-8"), str(json_file))
-            settings = {k: v for k, v in existing.items() if k not in _CREDENTIAL_CONFIG_KEYS}
-        except (ProfileError, OSError, UnicodeDecodeError):
-            settings = {}
-
-    if kind == "token":
-        atomic_write(path / "access_token", str(secret) + "\n")
-        if settings:
-            atomic_write(json_file, json.dumps(settings, indent=2) + "\n")
-        elif json_file.exists() or json_file.is_symlink():
-            _remove_file(json_file)
-    else:
-        username, key = secret  # type: ignore[misc]
-        merged = {**settings, "username": username, "key": key}
-        atomic_write(json_file, json.dumps(merged, indent=2) + "\n")
-        token_file = path / "access_token"
-        if token_file.exists() or token_file.is_symlink():
-            _remove_file(token_file)
-
-    print(f"{'Updated' if exists else 'Added'} profile {args.name} ({kind})")
-    if current() is None:
-        _set_current(args.name)
+    result = save_profile(args.name, kind, secret, force=args.force)
+    print(f"{'Updated' if result['updated'] else 'Added'} profile {args.name} ({kind})")
+    if result["became_active"]:
         print(f"Active profile: {args.name}")
     return 0
 
 
-def _doctor(names: list[str]) -> int:
-    problems = 0
-    profiles = [load_profile(name) for name in names] if names else list_profiles()
-    if not profiles:
-        print("No profiles yet. Add one with: kgm accounts add <name> --token")
-        return 0
+def diagnose_profiles(names: list[str] | None = None) -> list[dict]:
+    """Run offline format, permission, and conflict checks on profiles."""
+    if names:
+        profiles: list[dict] = []
+        for name in names:
+            path = profile_path(name)
+            if not path.is_dir():
+                raise ProfileError(f"Unknown profile: {name} (see 'kgm accounts list')")
+            try:
+                profiles.append(load_profile(name))
+            except ProfileError as exc:
+                profiles.append(
+                    {"name": name, "path": path, "type": "invalid", "username": None, "error": str(exc)}
+                )
+    else:
+        profiles = list_profiles()
+
     stray_token = Path.home() / ".kaggle" / "access_token"
+    results: list[dict] = []
     for info in profiles:
         name, path = info["name"], info["path"]
         issues: list[str] = []
@@ -384,48 +463,121 @@ def _doctor(names: list[str]) -> int:
                 "~/.kaggle/access_token exists; kgm ignores it for managed profiles, "
                 "but the plain kaggle CLI would use it instead of this profile"
             )
-        if issues:
-            problems += len(issues)
-            for issue in issues:
-                print(f"{name}: {issue}")
+        results.append(
+            {
+                "name": name,
+                "type": info["type"],
+                "username": info["username"],
+                "path": str(path),
+                "issues": issues,
+                "ok": len(issues) == 0,
+            }
+        )
+    return results
+
+
+def _doctor(names: list[str]) -> int:
+    diagnostics = diagnose_profiles(names)
+    if not diagnostics:
+        print("No profiles yet. Add one with: kgm accounts add <name> --token")
+        return 0
+    problems = 0
+    for item in diagnostics:
+        if item["issues"]:
+            problems += len(item["issues"])
+            for issue in item["issues"]:
+                print(f"{item['name']}: {issue}")
         else:
-            who = info["username"] or "api token"
-            print(f"{name}: ok ({info['type']}, {who})")
+            who = item["username"] or "api token"
+            print(f"{item['name']}: ok ({item['type']}, {who})")
     if current() is None:
         print("No active profile; pick one with: kgm accounts use <name>")
     return 1 if problems else 0
 
 
-def _quota(names: list[str]) -> int:
-    """Show GPU/TPU quota per profile by running upstream `quota -v` in a
-    subprocess per profile (in-process state can never leak between them)."""
-    selected = names or [p["name"] for p in list_profiles() if p["type"] != "invalid"]
-    if not selected:
-        raise ProfileError("No profiles yet. Add one with: kgm accounts add <name> --token")
-    for name in selected:
-        load_profile(name)  # fail fast on a bad name before running anything
+def check_quotas(names: list[str] | None = None) -> tuple[list[dict], int]:
+    """Query GPU/TPU quota per profile in isolated subprocesses."""
+    if names:
+        selected = list(names)
+        for name in selected:
+            load_profile(name)  # fail fast on a bad name before running anything
+        invalid_names: set[str] = set()
+    else:
+        all_profiles = list_profiles()
+        if not all_profiles:
+            raise ProfileError("No profiles yet. Add one with: kgm accounts add <name> --token")
+        selected = [p["name"] for p in all_profiles]
+        invalid_names = {p["name"] for p in all_profiles if p["type"] == "invalid"}
 
     failures = 0
-    print(f"{'PROFILE':<20} {'RESOURCE':<9} {'LEFT':<9} {'USED':<9} {'TOTAL':<9} RESETS")
+    entries: list[dict] = []
     for name in selected:
+        if name in invalid_names:
+            failures += 1
+            entries.append({"profile": name, "error": "invalid profile; run 'kgm accounts doctor'"})
+            continue
         command = [sys.executable, "-m", "kgm", "--profile", name, "quota", "-v"]
         try:
             result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=120)
         except subprocess.TimeoutExpired:
             failures += 1
-            print(f"{name:<20} error: quota check timed out after 120s")
+            entries.append({"profile": name, "error": "quota check timed out after 120s"})
             continue
         rows = [line.split(",") for line in result.stdout.splitlines() if "," in line]
         rows = [row for row in rows if len(row) >= 5 and row[0] in {"GPU", "TPU"}]
         if result.returncode != 0 or not rows:
             failures += 1
             detail = (result.stderr or result.stdout).strip().splitlines()
-            print(f"{name:<20} error: {detail[-1] if detail else 'no quota returned'}")
+            entries.append({"profile": name, "error": detail[-1] if detail else "no quota returned"})
             continue
         for resource, used, remaining, total, refresh in (row[:5] for row in rows):
-            resets = refresh.replace("T", " ")[:16]
-            print(f"{name:<20} {resource:<9} {remaining:<9} {used:<9} {total:<9} {resets} UTC")
+            refresh_clean = refresh.strip()
+            resets = f"{refresh_clean.replace('T', ' ')[:16]} UTC" if refresh_clean else "-"
+            entries.append(
+                {
+                    "profile": name,
+                    "resource": resource,
+                    "remaining": remaining,
+                    "used": used,
+                    "total": total,
+                    "resets": resets,
+                }
+            )
+    return entries, failures
+
+
+def _quota(names: list[str]) -> int:
+    """Show GPU/TPU quota per profile by running upstream `quota -v` in a
+    subprocess per profile (in-process state can never leak between them)."""
+    entries, failures = check_quotas(names)
+    print(f"{'PROFILE':<20} {'RESOURCE':<9} {'LEFT':<9} {'USED':<9} {'TOTAL':<9} RESETS")
+    for entry in entries:
+        if "error" in entry:
+            print(f"{entry['profile']:<20} error: {entry['error']}")
+        else:
+            print(
+                f"{entry['profile']:<20} {entry['resource']:<9} {entry['remaining']:<9} "
+                f"{entry['used']:<9} {entry['total']:<9} {entry['resets']}"
+            )
     return 1 if failures else 0
+
+
+def format_env_exports(name: str | None = None) -> str:
+    """Return shell exports pointing the plain kaggle CLI at ``name`` without printing secrets."""
+    target = name or current()
+    if not target:
+        raise ProfileError("No active profile; pass a name or run 'kgm accounts use <name>'")
+    info = load_profile(target)
+    lines = [
+        "unset KAGGLE_USERNAME KAGGLE_KEY KAGGLE_API_TOKEN",
+        f"export KAGGLE_CONFIG_DIR={shlex.quote(str(info['path']))}",
+    ]
+    if info["type"] == "token":
+        token_path = shlex.quote(str(info["path"] / "access_token"))
+        lines.append(f"IFS= read -r KAGGLE_API_TOKEN < {token_path} && export KAGGLE_API_TOKEN")
+    else:
+        lines.append("# note: ~/.kaggle/access_token, if present, overrides legacy profiles in the plain kaggle CLI")
+    return "\n".join(lines)
 
 
 def accounts(argv: list[str]) -> int:
@@ -500,8 +652,7 @@ def accounts(argv: list[str]) -> int:
         print(current() or "(none)")
         return 0
     if args.action == "use":
-        load_profile(args.name)
-        _set_current(args.name)
+        set_active_profile(args.name)
         print(f"Active profile: {args.name}")
         return 0
     if args.action == "remove":
@@ -514,18 +665,7 @@ def accounts(argv: list[str]) -> int:
         }:
             print("Aborted")
             return 0
-        # Compare against the raw marker, not current(): an invalid profile
-        # still owns the marker and it must be cleaned up with the profile.
-        was_current = _current_marker() == args.name
-        try:
-            shutil.rmtree(path)
-        except OSError as exc:
-            raise ProfileError(f"Cannot remove profile {args.name}: {exc.strerror or exc}") from exc
-        if was_current:
-            try:
-                (root() / ".current").unlink()
-            except OSError:
-                pass
+        remove_profile(args.name)
         print(f"Removed profile {args.name}")
         return 0
     if args.action == "doctor":
@@ -533,14 +673,7 @@ def accounts(argv: list[str]) -> int:
     if args.action == "quota":
         return _quota(args.names)
     if args.action == "env":
-        name = args.name or current()
-        if not name:
-            raise ProfileError("No active profile; pass a name or run 'kgm accounts use <name>'")
-        info = load_profile(name)
-        print("unset KAGGLE_USERNAME KAGGLE_KEY KAGGLE_API_TOKEN")
-        print(f"export KAGGLE_CONFIG_DIR={shlex.quote(str(info['path']))}")
-        if info["type"] == "legacy":
-            print("# note: ~/.kaggle/access_token, if present, overrides legacy profiles in the plain kaggle CLI")
+        print(format_env_exports(args.name))
         return 0
     parser.error(f"unknown action {args.action!r}")  # pragma: no cover
     return 2
@@ -554,6 +687,8 @@ _MANAGER_HELP = f"""Kaggle Manager CLI (kgm) {__version__} -- profile-aware Kagg
 
 Usage:
   kgm accounts <add|list|current|use|remove|doctor|quota|env> ...
+  kgm secrets <list|set|remove|env> ...
+  kgm ui [--host 127.0.0.1] [--port 8791] [--no-browser]
   kgm [--profile NAME] <kaggle command> [options]
   kgm run NAME -- <kaggle command> [options]
   kgm --default-auth <kaggle command> [options]
@@ -605,28 +740,42 @@ def _config_name_value(args: list[str]) -> str | None:
     return parsed.name
 
 
+def _strip_upstream_global_flags(args: list[str]) -> list[str]:
+    """Skip leading upstream global flags (-W, --no-warn, --debug) to find the subcommand."""
+    index = 0
+    while index < len(args) and args[index] in _UPSTREAM_GLOBAL_FLAGS:
+        index += 1
+    return args[index:]
+
+
 def _guard_managed_command(args: list[str]) -> None:
     """Block upstream commands that would mutate or expose profile credentials."""
-    if not args:
+    stripped = _strip_upstream_global_flags(args)
+    if not stripped:
         return
-    command = args[0]
+    command = stripped[0]
     if command == "auth":
         raise ProfileError(
             "'auth' manages OAuth credentials outside profiles and is disabled for managed "
             "profiles; use 'kgm --default-auth auth ...' for the default login, or "
             "'kgm accounts add/remove' for profiles"
         )
-    if command == "config" and len(args) > 1 and args[1] in {"set", "unset"}:
-        value = _config_name_value(args)
+    if command == "config" and len(stripped) > 1 and stripped[1] in {"set", "unset"}:
+        value = _config_name_value(stripped)
         if value in _CREDENTIAL_CONFIG_KEYS:
             raise ProfileError(
-                f"config {args[1]} {value} would overwrite profile credentials; "
+                f"config {stripped[1]} {value} would overwrite profile credentials; "
                 "use 'kgm accounts add <name> --force ...' instead"
             )
 
 
 def _is_help_request(args: list[str]) -> bool:
-    return any(arg in {"-h", "--help"} for arg in args)
+    for arg in args:
+        if arg == "--":
+            return False
+        if arg in {"-h", "--help"}:
+            return True
+    return False
 
 
 def _forward(args: list[str]) -> int:
@@ -635,6 +784,16 @@ def _forward(args: list[str]) -> int:
         return 0
     sys.argv = ["kgm", *args]
     from kaggle.cli import main as upstream_main
+
+    if os.environ.get("KGM_MANAGED_PROFILE") == "1":
+        from kaggle.api.kaggle_api_extended import KaggleApi
+
+        if not getattr(KaggleApi, "_KGM_MANAGED_PROFILE_GUARD", False):
+            raise ProfileError(
+                "Imported 'kaggle' package lacks the kgm managed-profile guard "
+                "(was upstream 'kaggle' installed over kaggle-manager-cli?). "
+                "Reinstall kaggle-manager-cli or use pipx."
+            )
 
     result = upstream_main()
     return int(result) if isinstance(result, int) else 0
@@ -645,6 +804,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args and args[0] in {"accounts", "account", "profiles"}:
             return accounts(args[1:])
+        if args and args[0] in {"secrets", "secret"}:
+            from kgm.secrets import secrets_cli
+
+            return secrets_cli(args[1:])
+        if args and args[0] == "ui":
+            from kgm.ui import ui_cli
+
+            return ui_cli(args[1:])
         if args and args[0] in {"-h", "--help", "help"}:
             print(_MANAGER_HELP)
             return 0

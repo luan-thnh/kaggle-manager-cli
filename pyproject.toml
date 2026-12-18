@@ -63,7 +63,7 @@ dependencies = [
 local = "source tools/use-localhost.sh; cd tests/backend; python backend_tests.py --failfast"
 prod = "source tools/use-prod.sh; cd tests/backend; python backend_tests.py --failfast"
 integration = "pytest tests/integration"
-cov = "pytest --cov=src/kaggle --cov-report=xml --cov-report=html --cov-report=term-missing tests/unit"
+cov = "pytest --cov=src/kaggle --cov=src/kgm --cov-report=xml --cov-report=html --cov-report=term-missing tests/unit tests/manager"
 
 [tool.hatch.envs.lint]
 detached = true
@@ -79,7 +79,7 @@ dependencies = [
 ]
 
 [tool.hatch.envs.lint.scripts]
-typing = "mypy --install-types --non-interactive {args:src/kaggle tests}"
+typing = "mypy --install-types --non-interactive {args:src/kaggle src/kgm tests}"
 style = [
   "black --check --diff {args:.}",
 ]

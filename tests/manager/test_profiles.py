@@ -506,3 +506,87 @@ def test_prompt_eof_is_clean_error(monkeypatch, capsys):
     monkeypatch.setattr("kgm.cli.getpass.getpass", eof)
     assert main(["accounts", "add", "lab", "--token"]) == 1
     assert "input cancelled" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("global_flag", ["--debug", "-W", "--no-warn"])
+def test_global_flags_cannot_bypass_auth_guard(tmp_path, capsys, monkeypatch, global_flag):
+    add_token(tmp_path)
+    seen = {}
+    _fake_upstream(monkeypatch, seen)
+    assert main(["--profile", "lab", global_flag, "auth", "login"]) == 1
+    assert "disabled for managed" in capsys.readouterr().err
+    assert "argv" not in seen
+
+
+@pytest.mark.parametrize("global_flag", ["--debug", "-W", "--no-warn"])
+def test_global_flags_cannot_bypass_config_guard(tmp_path, capsys, monkeypatch, global_flag):
+    add_legacy(tmp_path)
+    seen = {}
+    _fake_upstream(monkeypatch, seen)
+    before = (root() / "colleague" / "kaggle.json").read_text()
+    assert main(["--profile", "colleague", global_flag, "config", "set", "-n", "username", "-v", "mallory"]) == 1
+    assert "overwrite profile credentials" in capsys.readouterr().err
+    assert (root() / "colleague" / "kaggle.json").read_text() == before
+    assert "argv" not in seen
+
+
+def test_double_dash_stops_help_bypass(tmp_path, capsys, monkeypatch):
+    add_legacy(tmp_path)
+    (root() / ".current").unlink()
+    seen = {}
+    _fake_upstream(monkeypatch, seen)
+    assert main(["search", "--", "--help"]) == 1
+    assert "No active profile" in capsys.readouterr().err
+    assert "argv" not in seen
+
+
+def test_missing_upstream_guard_attribute_fails_closed(tmp_path, capsys, monkeypatch):
+    from kaggle.api.kaggle_api_extended import KaggleApi
+
+    add_token(tmp_path)
+    seen = {}
+    _fake_upstream(monkeypatch, seen)
+    monkeypatch.delattr(KaggleApi, "_KGM_MANAGED_PROFILE_GUARD")
+    assert main(["--profile", "lab", "kernels", "list"]) == 1
+    assert "lacks the kgm managed-profile guard" in capsys.readouterr().err
+    assert "argv" not in seen
+
+
+def test_env_token_profile_exports_via_file_read_without_secret(tmp_path, capsys):
+    add_token(tmp_path)
+    assert accounts(["env", "lab"]) == 0
+    out = capsys.readouterr().out
+    assert "IFS= read -r KAGGLE_API_TOKEN <" in out
+    assert "&& export KAGGLE_API_TOKEN" in out
+    assert TOKEN not in out
+
+
+def test_doctor_named_invalid_and_valid_profiles_reports_both(tmp_path, capsys):
+    add_token(tmp_path, name="good")
+    broken = root() / "broken"
+    broken.mkdir(parents=True)
+    (broken / "access_token").write_text("bad-token\n")
+    assert accounts(["doctor", "broken", "good"]) == 1
+    out = capsys.readouterr().out
+    assert "broken:" in out
+    assert "good: ok" in out
+
+
+def test_quota_reports_invalid_profile_and_empty_refresh(tmp_path, capsys, monkeypatch):
+    add_token(tmp_path, name="good")
+    broken = root() / "broken"
+    broken.mkdir(parents=True)
+    (broken / "access_token").write_text("bad-token\n")
+
+    def fake_run(command, capture_output, text, **kwargs):
+        return subprocess.CompletedProcess(
+            command, 0, stdout="GPU,1.0,29.0,30.0,\n", stderr=""
+        )
+
+    monkeypatch.setattr("kgm.cli.subprocess.run", fake_run)
+    assert accounts(["quota"]) == 1
+    out = capsys.readouterr().out
+    assert "broken" in out and "invalid profile" in out
+    assert "good" in out
+    assert " UTC" not in out
+    assert " -" in out

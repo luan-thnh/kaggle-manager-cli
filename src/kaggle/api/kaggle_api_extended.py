@@ -1514,6 +1514,8 @@ class KaggleApi:
         config_values = self.read_config_file(quiet=True)
         self.config_values = self.read_config_environment(config_values)
 
+    _KGM_MANAGED_PROFILE_GUARD = True
+
     def authenticate(self) -> None:
         """Authenticate the user with the Kaggle API.
 

@@ -11,6 +11,7 @@ ADD pyproject.toml /working/pyproject.toml
 ADD LICENSE.txt /working/LICENSE.txt
 ADD README.md /working/README.md
 ADD src/kaggle/__init__.py /working/src/kaggle/__init__.py
+ADD src/kgm/__init__.py /working/src/kgm/__init__.py
 WORKDIR /working
 
 # Pre-create the hatch environments.
