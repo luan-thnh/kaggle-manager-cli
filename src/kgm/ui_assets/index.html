@@ -59,7 +59,7 @@
     .wrap {
       max-width: 1240px;
       margin: 0 auto;
-      padding: 26px 20px 64px;
+      padding: 20px 20px 24px;
     }
 
     header {
@@ -578,11 +578,11 @@
     }
     .nb-list-col {
       position: sticky;
-      top: 16px;
+      top: 12px;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: calc(100vh - 32px);
+      max-height: calc(100vh - 36px);
       overflow-y: auto;
       padding-right: 4px;
     }
@@ -641,6 +641,7 @@
     .nb-detail-col {
       position: static;
       min-width: 0;
+      min-height: calc(100vh - 36px);
     }
     .nb-detail-col .panel { margin-top: 0; overflow: visible; }
     .nb-detail-col .panel-body { min-height: calc(100vh - 210px); }
@@ -717,11 +718,12 @@
     .insp-head {
       position: sticky;
       top: 0;
-      z-index: 12;
+      z-index: 20;
       padding: 12px 16px 0;
       background: var(--surface-2);
       border-bottom: 1px solid var(--border);
       border-radius: var(--radius) var(--radius) 0 0;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
       display: flex;
       flex-direction: column;
       gap: 10px;
