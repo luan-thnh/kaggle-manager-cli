@@ -653,17 +653,19 @@
         <p>Zero external CDN dependencies. Runs locally and streams notebook previews in memory.</p>
       </div>
       <div class="showcase-tabs" role="tablist">
-        <button class="showcase-tab active" type="button" onclick="setShowcase('accounts', this)">Accounts &amp; Quota</button>
+        <button class="showcase-tab active" type="button" onclick="setShowcase('video', this)">Walkthrough Video</button>
+        <button class="showcase-tab" type="button" onclick="setShowcase('accounts', this)">Accounts &amp; Quota</button>
         <button class="showcase-tab" type="button" onclick="setShowcase('notebooks', this)">Notebooks &amp; Output Tree</button>
         <button class="showcase-tab" type="button" onclick="setShowcase('secrets', this)">Secret Keys Vault</button>
       </div>
       <div class="browser-frame">
         <div class="browser-bar">
-          <span id="showcaseUrl">http://127.0.0.1:8791 · Accounts &amp; Inline GPU/TPU Quota</span>
+          <span id="showcaseUrl">http://127.0.0.1:8791 · Full UI Walkthrough (11s Loop)</span>
           <span>localhost only</span>
         </div>
         <div class="browser-img-wrap">
-          <img id="showcaseImg" src="assets/ui-accounts.png" alt="kgm ui screenshot" />
+          <video id="showcaseVideo" src="assets/kgm-ui-demo.mp4" poster="assets/ui-notebooks.png" autoplay loop muted playsinline controls style="width:100%;display:block;background:#0e0e10"></video>
+          <img id="showcaseImg" src="assets/ui-accounts.png" alt="kgm ui screenshot" style="display:none" />
         </div>
       </div>
     </section>
@@ -811,6 +813,10 @@
     }
 
     const SHOWCASE = {
+      video: {
+        video: true,
+        label: 'http://127.0.0.1:8791 · Full UI Walkthrough (11s Loop)',
+      },
       accounts: {
         img: 'assets/ui-accounts.png',
         label: 'http://127.0.0.1:8791 · Accounts & Inline GPU/TPU Quota',
@@ -828,12 +834,22 @@
     function setShowcase(key, btn) {
       document.querySelectorAll('.showcase-tab').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
-      const item = SHOWCASE[key];
+      const item = SHOWCASE[key] || SHOWCASE.video;
+      const vid = document.getElementById('showcaseVideo');
       const img = document.getElementById('showcaseImg');
+      document.getElementById('showcaseUrl').textContent = item.label;
+      if (item.video) {
+        img.style.display = 'none';
+        vid.style.display = 'block';
+        vid.play().catch(() => {});
+        return;
+      }
+      vid.pause();
+      vid.style.display = 'none';
+      img.style.display = 'block';
       img.style.opacity = '0.35';
       setTimeout(() => {
         img.src = item.img;
-        document.getElementById('showcaseUrl').textContent = item.label;
         img.style.opacity = '1';
       }, 120);
     }
