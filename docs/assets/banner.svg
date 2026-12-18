@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" width="960" height="220" fill="none">
   <defs>
     <linearGradient id="bannerBg" x1="0" y1="0" x2="960" y2="220" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0B0F17"/>
-      <stop offset="55%" stop-color="#101827"/>
-      <stop offset="100%" stop-color="#0B1320"/>
+      <stop offset="0%" stop-color="#202124"/>
+      <stop offset="55%" stop-color="#282A2D"/>
+      <stop offset="100%" stop-color="#202124"/>
     </linearGradient>
     <radialGradient id="bannerGlow" cx="16%" cy="50%" r="48%">
-      <stop offset="0%" stop-color="#20BEFF" stop-opacity="0.20"/>
+      <stop offset="0%" stop-color="#20BEFF" stop-opacity="0.18"/>
       <stop offset="100%" stop-color="#20BEFF" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="logoBg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#141E30"/>
-      <stop offset="100%" stop-color="#090D16"/>
+      <stop offset="0%" stop-color="#282A2D"/>
+      <stop offset="100%" stop-color="#202124"/>
     </linearGradient>
     <linearGradient id="cyanMark" x1="20" y1="20" x2="88" y2="88" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#56D8FF"/>
@@ -21,7 +21,7 @@
   </defs>
 
   <!-- Base Frame -->
-  <rect x="1" y="1" width="958" height="218" rx="18" fill="url(#bannerBg)" stroke="#263147" stroke-width="1.5"/>
+  <rect x="1" y="1" width="958" height="218" rx="18" fill="url(#bannerBg)" stroke="#3C4043" stroke-width="1.5"/>
   <rect x="1" y="1" width="958" height="218" rx="18" fill="url(#bannerGlow)"/>
 
   <!-- Subtle Right Grid Accents -->
@@ -62,16 +62,16 @@
 
   <!-- Feature Pills -->
   <g transform="translate(184, 148)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="600">
-    <rect x="0" y="0" width="76" height="26" rx="13" fill="#1A2232" stroke="#263147"/>
-    <text x="38" y="17" text-anchor="middle" fill="#56D364">v1.1.0</text>
+    <rect x="0" y="0" width="76" height="26" rx="13" fill="#303134" stroke="#3C4043"/>
+    <text x="38" y="17" text-anchor="middle" fill="#34A853">v1.1.0</text>
 
-    <rect x="86" y="0" width="142" height="26" rx="13" fill="#1A2232" stroke="#263147"/>
-    <text x="157" y="17" text-anchor="middle" fill="#E6EDF3">Kaggle CLI 2.2.5</text>
+    <rect x="86" y="0" width="142" height="26" rx="13" fill="#303134" stroke="#3C4043"/>
+    <text x="157" y="17" text-anchor="middle" fill="#E8EAED">Kaggle CLI 2.2.5</text>
 
-    <rect x="238" y="0" width="142" height="26" rx="13" fill="#1A2232" stroke="#263147"/>
+    <rect x="238" y="0" width="142" height="26" rx="13" fill="#303134" stroke="#3C4043"/>
     <text x="309" y="17" text-anchor="middle" fill="#20BEFF">GPU / TPU Quota</text>
 
-    <rect x="390" y="0" width="136" height="26" rx="13" fill="#1A2232" stroke="#263147"/>
-    <text x="458" y="17" text-anchor="middle" fill="#E6EDF3">Secrets Vault</text>
+    <rect x="390" y="0" width="136" height="26" rx="13" fill="#303134" stroke="#3C4043"/>
+    <text x="458" y="17" text-anchor="middle" fill="#E8EAED">Secrets Vault</text>
   </g>
 </svg>
