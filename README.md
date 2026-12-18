@@ -9,6 +9,10 @@
   <img src="https://img.shields.io/badge/License-Apache--2.0-56D364?style=flat-square" alt="License Apache-2.0" />
 </p>
 
+<p align="center">
+  <a href="https://luan-thnh.github.io/kaggle-manager-cli/"><strong>Interactive Docs &amp; Web Page →</strong></a>
+</p>
+
 # Kaggle Manager CLI (`kgm`)
 
 ## About

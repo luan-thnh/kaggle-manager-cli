@@ -29,13 +29,13 @@
     <line x1="664" y1="158" x2="924" y2="158"/>
   </g>
 
-  <!-- Stacked-Profile K_ Logo Mark -->
+  <!-- Split-Switch K Logo Mark -->
   <g transform="translate(48, 52)">
     <rect x="14" y="4" width="92" height="92" rx="22" fill="#252529" stroke="#3A3A40" stroke-width="1.5"/>
     <rect x="2" y="16" width="92" height="92" rx="22" fill="url(#kgmBase)" stroke="#323236" stroke-width="1.75"/>
-    <rect x="20" y="34" width="11" height="54" rx="5.5" fill="#F1F3F4"/>
-    <path d="M62 40 L42 55.5 L62 71" stroke="url(#kgmGold)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="53" y="83" width="22" height="5.5" rx="2.75" fill="#F9C80E"/>
+    <rect x="20" y="33" width="10" height="58" rx="5" fill="#F1F3F4"/>
+    <rect x="34" y="43" width="7" height="38" rx="3.5" fill="#6E7681"/>
+    <path d="M73 39 L50 62 L73 85" stroke="url(#kgmGold)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 
   <!-- Wordmark & Subtitle -->

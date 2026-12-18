@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>kgm — Kaggle Manager CLI &amp; Local Web Dashboard</title>
+  <meta name="description" content="Profile-aware Kaggle CLI &amp; local dark-mode Web UI for isolated accounts, GPU/TPU quotas, notebook logs, output folder trees, and dev secret keys." />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <style>
+    :root {
+      --bg: #0c0c0e;
+      --surface: #141417;
+      --surface-2: #1b1b20;
+      --border: #27272d;
+      --border-strong: #3a3a44;
+      --text: #f1f3f4;
+      --muted: #9aa0a6;
+      --accent: #f9c80e;
+      --accent-soft: rgba(249, 200, 14, 0.14);
+      --ok: #56d364;
+      --ok-soft: rgba(86, 211, 100, 0.14);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--text);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+    }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.6;
+      background:
+        radial-gradient(900px 420px at 50% -120px, rgba(249, 200, 14, 0.08), transparent 70%),
+        var(--bg);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    code, pre { font-family: var(--mono); }
+
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 0 22px;
+    }
+
+    /* Sticky Glass Navbar */
+    .nav-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      background: rgba(12, 12, 14, 0.78);
+      border-bottom: 1px solid rgba(39, 39, 45, 0.8);
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.3px;
+    }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      display: block;
+    }
+    .brand-muted { color: var(--muted); font-weight: 500; }
+    .pill-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid rgba(249, 200, 14, 0.35);
+      color: var(--accent);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .nav-links a:hover { color: var(--text); }
+    @media (max-width: 780px) {
+      .nav-links { display: none; }
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .btn:hover {
+      border-color: #555562;
+      background: var(--surface-2);
+      transform: translateY(-1px);
+    }
+    .btn.primary {
+      background: var(--text);
+      color: #0e0e10;
+      border-color: var(--text);
+    }
+    .btn.primary:hover {
+      background: #ffffff;
+      border-color: #ffffff;
+    }
+    .btn.sm {
+      padding: 6px 13px;
+      font-size: 12.5px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 72px 0 56px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 40px;
+      align-items: center;
+    }
+    @media (max-width: 920px) {
+      .hero { grid-template-columns: 1fr; padding: 48px 0 36px; }
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+    .eyebrow-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .hero h1 {
+      margin: 0 0 16px;
+      font-size: clamp(32px, 4.4vw, 48px);
+      line-height: 1.12;
+      letter-spacing: -1.1px;
+    }
+    .hero h1 .hl { color: var(--accent); }
+    .hero p {
+      margin: 0 0 26px;
+      color: var(--muted);
+      font-size: 16px;
+      max-width: 520px;
+    }
+    .install-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 22px;
+      max-width: 100%;
+    }
+    .install-bar code {
+      font-size: 11.5px;
+      color: #e6edf3;
+      overflow-x: auto;
+      scrollbar-width: none;
+      white-space: nowrap;
+    }
+    .install-bar code::-webkit-scrollbar { display: none; }
+    .install-bar .prompt { color: var(--accent); user-select: none; margin-right: 6px; }
+    .hero-cta { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    /* Interactive Terminal */
+    .term-card {
+      background: #101013;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .term-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .term-dots {
+      display: inline-flex;
+      gap: 6px;
+    }
+    .term-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: #2f2f37;
+    }
+    .term-dots span:first-child { background: #ff5f56; }
+    .term-dots span:nth-child(2) { background: #ffbd2e; }
+    .term-dots span:nth-child(3) { background: #27c93f; }
+    .term-tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: #0c0c0e;
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+    }
+    .term-tab {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .term-tab.active {
+      background: var(--surface-2);
+      color: var(--accent);
+    }
+    .term-body {
+      padding: 16px 18px;
+      min-height: 250px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      color: #d8dee9;
+    }
+    .t-cmd { color: #ffffff; font-weight: 600; }
+    .t-gold { color: var(--accent); }
+    .t-ok { color: var(--ok); }
+    .t-muted { color: var(--muted); }
+    .t-cursor {
+      display: inline-block;
+      width: 7px;
+      height: 14px;
+      background: var(--accent);
+      vertical-align: text-bottom;
+      animation: blink 1s steps(2, start) infinite;
+    }
+    @keyframes blink { to { opacity: 0; } }
+
+    /* Sections */
+    section { padding: 64px 0; }
+    .sec-head {
+      margin-bottom: 32px;
+      max-width: 640px;
+    }
+    .sec-label {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .sec-head h2 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 3vw, 32px);
+      letter-spacing: -0.6px;
+    }
+    .sec-head p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    /* Bento Grid with Spotlight Hover */
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 880px) { .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 580px) { .bento { grid-template-columns: 1fr; } }
+
+    .bento-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .bento-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(249, 200, 14, 0.1), transparent 60%);
+      opacity: 0;
+      transition: opacity 0.25s;
+      pointer-events: none;
+    }
+    .bento-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+    }
+    .bento-card:hover::before { opacity: 1; }
+    .bento-ico {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      margin-bottom: 14px;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .bento-card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+    .bento-card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    /* UI Showcase */
+    .showcase-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px;
+      border-radius: 999px;
+      margin-bottom: 18px;
+    }
+    .showcase-tab {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 15px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .showcase-tab.active {
+      background: var(--surface-2);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+    .browser-frame {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+    }
+    .browser-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .browser-img-wrap {
+      position: relative;
+      background: #0e0e10;
+    }
+    .browser-img-wrap img {
+      width: 100%;
+      display: block;
+      transition: opacity 0.2s ease;
+    }
+
+    /* CLI Cheat Sheet */
+    .cli-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .cli-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+    .cli-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .cli-pill {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .cli-pill.active {
+      background: var(--surface);
+      border-color: var(--border-strong);
+      color: var(--accent);
+    }
+    .cli-code {
+      margin: 0;
+      padding: 18px 20px;
+      font-size: 13px;
+      line-height: 1.65;
+      overflow-x: auto;
+      color: #e6edf3;
+    }
+
+    /* Isolation Flow */
+    .flow-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 780px) { .flow-grid { grid-template-columns: 1fr; } }
+    .flow-step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .flow-num {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .flow-step h3 { margin: 0 0 6px; font-size: 15.5px; }
+    .flow-step p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+    /* Reveal Animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(14px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .reveal.in {
+      opacity: 1;
+      transform: none;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: var(--surface-2);
+      border: 1px solid rgba(249, 200, 14, 0.45);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: none; }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 34px 0 48px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .foot-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+    .foot-links a:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="nav-wrap">
+    <div class="container">
+      <nav>
+        <a class="brand" href="#">
+          <img src="assets/logo.svg" alt="kgm logo" />
+          <span>kaggle<span class="brand-muted">manager</span></span>
+          <span class="pill-tag">kgm</span>
+        </a>
+        <div class="nav-links">
+          <a href="#features">Features</a>
+          <a href="#webui">Web UI</a>
+          <a href="#cli">CLI Reference</a>
+          <a href="#isolation">Isolation</a>
+        </div>
+        <a class="btn sm" href="https://github.com/luan-thnh/kaggle-manager-cli" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </nav>
+    </div>
+  </div>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span>v1.1.0 · Official Kaggle CLI 2.2.5 + Local Web UI</span>
+        </div>
+        <h1>Switch Kaggle profiles <span class="hl">without credential leaks</span>.</h1>
+        <p>
+          <strong>kgm</strong> wraps the full official Kaggle CLI with isolated per-account directories,
+          parallel GPU/TPU quota checks, a dev secrets vault, and a dark-mode local dashboard for notebooks, output folder trees, and live logs.
+        </p>
+        <div class="install-bar">
+          <code><span class="prompt">$</span><span id="installCmd">pipx install git+https://github.com/luan-thnh/kaggle-manager-cli</span></code>
+          <button class="btn sm" type="button" onclick="copyText('pipx install git+https://github.com/luan-thnh/kaggle-manager-cli', 'Copied install command')">Copy</button>
+        </div>
+        <div class="hero-cta">
+          <a class="btn primary" href="#cli">Quick Start</a>
+          <a class="btn" href="#webui">Explore Web UI</a>
+          <a class="btn" href="https://github.com/luan-thnh/kaggle-manager-cli" target="_blank" rel="noopener noreferrer">Source Code</a>
+        </div>
+      </div>
+
+      <div class="term-card" aria-label="Interactive CLI demo">
+        <div class="term-head">
+          <div class="term-dots"><span></span><span></span><span></span></div>
+          <div class="term-tabs" role="tablist">
+            <button class="term-tab active" type="button" onclick="playTerm('quota', this)">Quota</button>
+            <button class="term-tab" type="button" onclick="playTerm('switch', this)">Switch</button>
+            <button class="term-tab" type="button" onclick="playTerm('ui', this)">Web UI</button>
+            <button class="term-tab" type="button" onclick="playTerm('cache', this)">Cache</button>
+          </div>
+        </div>
+        <div id="termBody" class="term-body"></div>
+      </div>
+    </section>
+
+    <section id="features" class="reveal">
+      <div class="sec-head">
+        <div class="sec-label">Capabilities</div>
+        <h2>Everything you need for multi-profile Kaggle workflows</h2>
+        <p>Built for shared lab machines, personal + org accounts, and clean notebook inspection.</p>
+      </div>
+      <div class="bento">
+        <div class="bento-card">
+          <div class="bento-ico">01</div>
+          <h3>Isolated Multi-Profile CLI</h3>
+          <p>Every upstream <code>kaggle</code> command runs under exactly one selected profile with <code>0700/0600</code> permissions.</p>
+        </div>
+        <div class="bento-card">
+          <div class="bento-ico">02</div>
+          <h3>Parallel GPU &amp; TPU Quota</h3>
+          <p>Query weekly GPU/TPU remaining hours and reset timestamps across all profiles concurrently in isolated subprocesses.</p>
+        </div>
+        <div class="bento-card">
+          <div class="bento-ico">03</div>
+          <h3>Local Dark Web UI</h3>
+          <p>Launch <code>kgm ui</code> on <code>127.0.0.1</code> protected by per-session <code>X-KGM-Token</code> and strict <code>Origin</code> checks.</p>
+        </div>
+        <div class="bento-card">
+          <div class="bento-ico">04</div>
+          <h3>Notebook &amp; Output Tree</h3>
+          <p>Browse rendered Markdown + highlighted Python cells, attached inputs, and collapsible output folder trees with zero-disk preview.</p>
+        </div>
+        <div class="bento-card">
+          <div class="bento-ico">05</div>
+          <h3>Secret Keys Vault</h3>
+          <p>Store <code>GITHUB_TOKEN</code>, <code>HF_TOKEN</code>, <code>WANDB_API_KEY</code>, and custom tokens in <code>secrets.json</code> (<code>0600</code>) and export via shell.</p>
+        </div>
+        <div class="bento-card">
+          <div class="bento-ico">06</div>
+          <h3>Safe Cache Cleaner</h3>
+          <p>Inspect and clear <code>~/.cache/kaggle</code> or <code>~/kaggle-outputs</code> from CLI or UI without ever touching credentials.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="webui" class="reveal">
+      <div class="sec-head">
+        <div class="sec-label">Dashboard</div>
+        <h2>Local Web UI (<code>kgm ui</code>)</h2>
+        <p>Zero external CDN dependencies. Runs locally and streams notebook previews in memory.</p>
+      </div>
+      <div class="showcase-tabs" role="tablist">
+        <button class="showcase-tab active" type="button" onclick="setShowcase('accounts', this)">Accounts &amp; Quota</button>
+        <button class="showcase-tab" type="button" onclick="setShowcase('notebooks', this)">Notebooks &amp; Output Tree</button>
+        <button class="showcase-tab" type="button" onclick="setShowcase('secrets', this)">Secret Keys Vault</button>
+      </div>
+      <div class="browser-frame">
+        <div class="browser-bar">
+          <span id="showcaseUrl">http://127.0.0.1:8791 · Accounts &amp; Inline GPU/TPU Quota</span>
+          <span>localhost only</span>
+        </div>
+        <div class="browser-img-wrap">
+          <img id="showcaseImg" src="assets/ui-accounts.png" alt="kgm ui screenshot" />
+        </div>
+      </div>
+    </section>
+
+    <section id="cli" class="reveal">
+      <div class="sec-head">
+        <div class="sec-label">CLI Reference</div>
+        <h2>Quick Start &amp; Cheat Sheet</h2>
+        <p>Use <code>kgm</code> anywhere you would use <code>kaggle</code>, plus profile, secrets, and cache commands.</p>
+      </div>
+      <div class="cli-wrap">
+        <div class="cli-bar">
+          <div class="cli-pills">
+            <button class="cli-pill active" type="button" onclick="setCliTab('accounts', this)">Accounts</button>
+            <button class="cli-pill" type="button" onclick="setCliTab('kernels', this)">Notebooks &amp; Quota</button>
+            <button class="cli-pill" type="button" onclick="setCliTab('secrets', this)">Secrets</button>
+            <button class="cli-pill" type="button" onclick="setCliTab('cache', this)">Cache</button>
+          </div>
+          <button class="btn sm" type="button" onclick="copyCliBlock()">Copy snippet</button>
+        </div>
+        <pre id="cliCode" class="cli-code"></pre>
+      </div>
+    </section>
+
+    <section id="isolation" class="reveal">
+      <div class="sec-head">
+        <div class="sec-label">Security Model</div>
+        <h2>How profile isolation works</h2>
+        <p>No silent fallback to <code>~/.kaggle/access_token</code>, OAuth, or another teammate's credentials.</p>
+      </div>
+      <div class="flow-grid">
+        <div class="flow-step">
+          <div class="flow-num">STEP 01</div>
+          <h3>Scrub inherited KAGGLE_*</h3>
+          <p>Before importing upstream Kaggle code, <code>kgm</code> drops all inherited <code>KAGGLE_*</code> environment variables.</p>
+        </div>
+        <div class="flow-step">
+          <div class="flow-num">STEP 02</div>
+          <h3>Pin KAGGLE_CONFIG_DIR</h3>
+          <p>Points config and token-username cache strictly to <code>~/.config/kaggle-accounts/&lt;profile&gt;/</code>.</p>
+        </div>
+        <div class="flow-step">
+          <div class="flow-num">STEP 03</div>
+          <h3>Enforce KGM_MANAGED_PROFILE=1</h3>
+          <p>The vendored Kaggle CLI authenticates exclusively as that profile or fails loudly — never falling back.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container foot-inner">
+      <div class="brand" style="font-size:14px">
+        <img src="assets/logo.svg" alt="kgm" style="width:22px;height:22px" />
+        <span>Kaggle Manager CLI (<code>kgm</code>)</span>
+        <span style="color:var(--muted);font-weight:400">· Apache-2.0 / MIT</span>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/luan-thnh/kaggle-manager-cli" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/luan-thnh/kaggle-manager-cli/blob/main/README.md" target="_blank" rel="noopener noreferrer">README</a>
+        <a href="https://github.com/luan-thnh/kaggle-manager-cli/blob/main/docs/kernels.md" target="_blank" rel="noopener noreferrer">Kernels Docs</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const TERM_DEMOS = {
+      quota: [
+        { cls: 't-cmd', text: '$ kgm accounts quota\n' },
+        { cls: 't-muted', text: 'Checking 2 profile(s) in parallel...\n\n' },
+        { cls: 't-gold', text: 'PROFILE    GPU LEFT       TPU LEFT       RESETS\n' },
+        { cls: 't-ok', text: '* kaggle1  18.4h / 30.0h  20.0h / 20.0h  2026-12-26 UTC\n' },
+        { cls: '', text: '  kaggle2  30.0h / 30.0h  20.0h / 20.0h  2026-12-26 UTC\n' },
+      ],
+      switch: [
+        { cls: 't-cmd', text: '$ kgm accounts use kaggle2\n' },
+        { cls: 't-ok', text: 'Active profile: kaggle2 (token)\n\n' },
+        { cls: 't-cmd', text: '$ kgm kernels list --mine --page-size 3\n' },
+        { cls: 't-muted', text: 'ref                                title\n' },
+        { cls: '', text: 'luanthnh/kgm-cpu-smoke-test        kgm-cpu-smoke-test\n' },
+        { cls: '', text: 'luanthnh/kaggle-discaca534a484e    kaggle_discaca534a484e\n' },
+      ],
+      ui: [
+        { cls: 't-cmd', text: '$ kgm ui --port 8791\n' },
+        { cls: 't-ok', text: 'kgm ui listening on http://127.0.0.1:8791\n' },
+        { cls: 't-muted', text: 'Auth: X-KGM-Token + strict Origin check enabled\n' },
+        { cls: 't-gold', text: 'Tabs: Kaggle Accounts · Notebooks (Tree & Logs) · Secret Keys\n' },
+      ],
+      cache: [
+        { cls: 't-cmd', text: '$ kgm cache status\n' },
+        { cls: '', text: 'Token cache : 3 files (1.2 KB)  ~/.cache/kaggle\n' },
+        { cls: '', text: 'Outputs dir : 0 files (0 B)     ~/kaggle-outputs\n\n' },
+        { cls: 't-cmd', text: '$ kgm cache clear -y\n' },
+        { cls: 't-ok', text: 'Cleared token cache. Credentials & secrets untouched.\n' },
+      ],
+    };
+
+    let termTimer = null;
+    function playTerm(key, btn) {
+      document.querySelectorAll('.term-tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      if (termTimer) clearTimeout(termTimer);
+      const body = document.getElementById('termBody');
+      const parts = TERM_DEMOS[key] || TERM_DEMOS.quota;
+      body.innerHTML = '';
+
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) {
+        for (const p of parts) {
+          const span = document.createElement('span');
+          if (p.cls) span.className = p.cls;
+          span.textContent = p.text;
+          body.appendChild(span);
+        }
+        return;
+      }
+
+      let pi = 0;
+      let ci = 0;
+      const cursor = document.createElement('span');
+      cursor.className = 't-cursor';
+      body.appendChild(cursor);
+
+      function step() {
+        if (pi >= parts.length) return;
+        const part = parts[pi];
+        let span = body.children[pi];
+        if (!span || span === cursor) {
+          span = document.createElement('span');
+          if (part.cls) span.className = part.cls;
+          body.insertBefore(span, cursor);
+        }
+        const chunk = part.cls === 't-cmd' ? 2 : 12;
+        span.textContent += part.text.slice(ci, ci + chunk);
+        ci += chunk;
+        if (ci >= part.text.length) {
+          pi += 1;
+          ci = 0;
+        }
+        termTimer = setTimeout(step, part.cls === 't-cmd' ? 22 : 14);
+      }
+      step();
+    }
+
+    const SHOWCASE = {
+      accounts: {
+        img: 'assets/ui-accounts.png',
+        label: 'http://127.0.0.1:8791 · Accounts & Inline GPU/TPU Quota',
+      },
+      notebooks: {
+        img: 'assets/ui-notebooks.png',
+        label: 'http://127.0.0.1:8791 · Notebooks, Version Picker & Output Folder Tree',
+      },
+      secrets: {
+        img: 'assets/ui-secrets.png',
+        label: 'http://127.0.0.1:8791 · Essential Secret Keys Vault',
+      },
+    };
+
+    function setShowcase(key, btn) {
+      document.querySelectorAll('.showcase-tab').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      const item = SHOWCASE[key];
+      const img = document.getElementById('showcaseImg');
+      img.style.opacity = '0.35';
+      setTimeout(() => {
+        img.src = item.img;
+        document.getElementById('showcaseUrl').textContent = item.label;
+        img.style.opacity = '1';
+      }, 120);
+    }
+
+    const CLI_SNIPPETS = {
+      accounts: `# Add & manage isolated Kaggle profiles
+kgm accounts add lab --token                     # prompt for KGAT_ API token
+kgm accounts add colleague --file ~/kaggle.json  # legacy JSON, auto-detected
+kgm accounts list                                # * marks active profile
+kgm accounts use lab                             # switch default profile
+kgm accounts doctor                              # offline format/permission checks
+kgm accounts env lab                             # shell exports for plain kaggle CLI`,
+      kernels: `# Run Kaggle commands & inspect notebooks
+kgm accounts quota                               # parallel GPU/TPU quota check
+kgm kernels list --mine                          # active profile
+kgm --profile colleague datasets list --mine     # one-off override
+kgm kernels push -p ./exp --accelerator NvidiaTeslaT4
+kgm kernels status owner/notebook
+kgm kernels logs owner/notebook`,
+      secrets: `# Store common dev/ML tokens in secrets.json (0600)
+kgm secrets set GITHUB_TOKEN                     # prompts without echoing
+kgm secrets set HF_TOKEN
+kgm secrets list                                 # masked previews only
+eval "$(kgm secrets env)"                        # export into current shell`,
+      cache: `# Inspect & safely clean caches (credentials are never touched)
+kgm cache status                                 # show token cache & outputs size
+kgm cache clear                                  # clear ~/.cache/kaggle
+kgm cache clear --outputs                        # also clear ~/kaggle-outputs
+kgm cache clear --all -y                         # clear both without prompt`,
+    };
+
+    function setCliTab(key, btn) {
+      document.querySelectorAll('.cli-pill').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('cliCode').textContent = CLI_SNIPPETS[key] || CLI_SNIPPETS.accounts;
+    }
+
+    function copyCliBlock() {
+      copyText(document.getElementById('cliCode').textContent, 'Copied CLI snippet');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    async function copyText(text, msg) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(msg || 'Copied');
+      } catch {
+        showToast('Clipboard unavailable');
+      }
+    }
+
+    // Bento spotlight mouse tracking
+    document.querySelectorAll('.bento-card').forEach(card => {
+      card.addEventListener('mousemove', (e) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+      });
+    });
+
+    // Scroll reveal
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          observer.unobserve(entry.target);
+        }
+      }
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+    // Init
+    playTerm('quota', document.querySelector('.term-tab.active'));
+    setCliTab('accounts', document.querySelector('.cli-pill.active'));
+  </script>
+</body>
+</html>

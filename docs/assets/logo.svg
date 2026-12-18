@@ -1,27 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <title>Kaggle Manager CLI (kgm) logo</title>
   <defs>
-    <linearGradient id="kgmBase" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+    <linearGradient id="kgmBase" x1="24" y1="16" x2="232" y2="240" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#1E1E22"/>
       <stop offset="100%" stop-color="#121214"/>
     </linearGradient>
-    <linearGradient id="kgmGold" x1="48" y1="30" x2="96" y2="98" gradientUnits="userSpaceOnUse">
+    <linearGradient id="kgmGold" x1="120" y1="68" x2="194" y2="188" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#FFE066"/>
       <stop offset="100%" stop-color="#F9C80E"/>
     </linearGradient>
   </defs>
 
-  <!-- Stacked Profile Back Layer (represents isolated multi-account store) -->
-  <rect x="20" y="8" width="100" height="100" rx="24" fill="#252529" stroke="#3A3A40" stroke-width="1.5"/>
+  <!-- Stacked isolated-profile back card -->
+  <rect x="44" y="16" width="196" height="196" rx="44" fill="#252529" stroke="#3A3A40" stroke-width="3"/>
 
-  <!-- Primary Matte Container -->
-  <rect x="8" y="20" width="100" height="100" rx="24" fill="url(#kgmBase)" stroke="#323236" stroke-width="2"/>
+  <!-- Primary matte-black container -->
+  <rect x="16" y="44" width="196" height="196" rx="44" fill="url(#kgmBase)" stroke="#323236" stroke-width="4"/>
 
-  <!-- K Stem (Kaggle white) -->
-  <rect x="28" y="40" width="12" height="58" rx="6" fill="#F1F3F4"/>
-
-  <!-- K Chevron Arm (CLI prompt '<' in restrained gold, clean gap above cursor) -->
-  <path d="M74 46 L52 63 L74 80" stroke="url(#kgmGold)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- CLI Underscore Cursor '_' -->
-  <rect x="64" y="93" width="24" height="6" rx="3" fill="#F9C80E"/>
+  <!-- Split-Switch K: primary stem + parallel secondary profile rail + 45 deg CLI chevron -->
+  <rect x="56" y="80" width="20" height="124" rx="10" fill="#F1F3F4"/>
+  <rect x="86" y="102" width="14" height="80" rx="7" fill="#6E7681"/>
+  <path d="M168 92 L118 142 L168 192" stroke="url(#kgmGold)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
