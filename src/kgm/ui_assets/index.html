@@ -98,15 +98,35 @@
     .badge {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 5px;
-      padding: 2px 8px;
+      height: 22px;
+      padding: 0 9px;
       border-radius: 999px;
       font-size: 11px;
+      line-height: 1;
       font-weight: 600;
-      font-family: var(--mono);
+      font-family: var(--sans);
+      font-variant-numeric: tabular-nums;
       border: 1px solid var(--border);
       background: var(--surface-2);
       color: var(--muted);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    .tab-btn .badge, .k-tab .badge {
+      height: 19px;
+      min-width: 20px;
+      padding: 0 6px;
+      font-size: 11px;
+    }
+    .badge-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: #56d364;
+      flex-shrink: 0;
     }
     .badge.accent { color: var(--text); background: var(--surface-2); border-color: rgba(249, 200, 14, 0.35); }
     .badge.ok { color: #56d364; background: var(--ok-dim); border-color: rgba(46, 160, 67, 0.4); }
@@ -543,8 +563,8 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 12px;
-      min-height: 340px;
-      max-height: calc(100vh - 350px);
+      min-height: calc(100vh - 280px);
+      max-height: calc(100vh - 180px);
       overflow-y: auto;
       font-family: var(--mono);
       font-size: 12px;
@@ -557,10 +577,12 @@
       align-items: start;
     }
     .nb-list-col {
+      position: sticky;
+      top: 16px;
       display: flex;
       flex-direction: column;
       gap: 8px;
-      max-height: calc(100vh - 230px);
+      max-height: calc(100vh - 32px);
       overflow-y: auto;
       padding-right: 4px;
     }
@@ -617,15 +639,16 @@
       white-space: nowrap;
     }
     .nb-detail-col {
-      position: sticky;
-      top: 16px;
+      position: static;
       min-width: 0;
     }
-    .nb-detail-col .panel { margin-top: 0; }
+    .nb-detail-col .panel { margin-top: 0; overflow: visible; }
+    .nb-detail-col .panel-body { min-height: calc(100vh - 210px); }
     @media (max-width: 900px) {
       .nb-split { grid-template-columns: 1fr; }
-      .nb-list-col { max-height: 300px; }
+      .nb-list-col { position: static; max-height: 300px; }
       .nb-detail-col { position: static; }
+      .insp-head { position: static; }
     }
     .log-line {
       display: flex;
@@ -692,9 +715,13 @@
 
     /* Kaggle-style Inspector Header & Underline Tabs */
     .insp-head {
+      position: sticky;
+      top: 0;
+      z-index: 12;
       padding: 12px 16px 0;
       background: var(--surface-2);
       border-bottom: 1px solid var(--border);
+      border-radius: var(--radius) var(--radius) 0 0;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -736,9 +763,7 @@
       border-bottom-color: var(--text);
     }
     .insp-scroll {
-      max-height: calc(100vh - 330px);
-      overflow-y: auto;
-      padding-right: 4px;
+      padding-right: 2px;
     }
 
     /* Kaggle Notebook Cells & Python Syntax Highlighting */
@@ -797,10 +822,98 @@
       background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 13px;
-      color: #d8dee9;
-      white-space: pre-wrap;
+      padding: 14px 18px;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: #e6edf3;
+      overflow-x: auto;
+    }
+    .nb-md-card > *:first-child { margin-top: 0; }
+    .nb-md-card > *:last-child { margin-bottom: 0; }
+    .nb-md-card h1, .nb-md-card h2, .nb-md-card h3, .nb-md-card h4 {
+      margin: 14px 0 8px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #ffffff;
+    }
+    .nb-md-card h1 { font-size: 18px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .nb-md-card h2 { font-size: 15.5px; color: #f8f9fa; }
+    .nb-md-card h3 { font-size: 14px; }
+    .nb-md-card h4 { font-size: 13px; color: var(--muted); }
+    .nb-md-card p { margin: 0 0 10px; }
+    .nb-md-card ul, .nb-md-card ol { margin: 0 0 10px; padding-left: 22px; }
+    .nb-md-card li { margin: 3px 0; }
+    .nb-md-card blockquote {
+      margin: 0 0 10px;
+      padding: 4px 12px;
+      border-left: 3px solid var(--accent);
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .nb-md-card hr {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 12px 0;
+    }
+    .nb-md-card code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: #161618;
+      border: 1px solid #2e2e34;
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: #f1f3f4;
+    }
+    .nb-md-card pre {
+      margin: 0 0 10px;
+      padding: 10px 12px;
+      background: #161618;
+      border: 1px solid #303036;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    .nb-md-card pre code {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .nb-md-card a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .nb-md-card a:hover { text-decoration: underline; }
+    .nb-md-table-wrap {
+      overflow-x: auto;
+      margin: 10px 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .nb-md-card table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    .nb-md-card th, .nb-md-card td {
+      padding: 7px 11px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .nb-md-card th:last-child, .nb-md-card td:last-child { border-right: 0; }
+    .nb-md-card tr:last-child td { border-bottom: 0; }
+    .nb-md-card th {
+      background: #18181b;
+      color: #ffffff;
+      font-weight: 600;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      letter-spacing: 0.02em;
+    }
+    .nb-md-card tbody tr:nth-child(even) td {
+      background: rgba(255, 255, 255, 0.015);
     }
     .tok-kw { color: #56d364; font-weight: 600; }
     .tok-str { color: #e08a5b; }
@@ -840,17 +953,80 @@
       font-size: 12px;
     }
     .input-item:last-child { border-bottom: 0; }
-    .output-scroll-table {
-      max-height: 300px;
-      overflow-y: auto;
+    .out-tree {
+      min-height: 360px;
       border: 1px solid var(--border);
       border-radius: 8px;
-    }
-    .output-scroll-table table th {
-      position: sticky;
-      top: 0;
       background: var(--surface-2);
-      z-index: 1;
+      padding: 6px 0;
+    }
+    .out-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px 5px calc(10px + var(--depth, 0) * 18px);
+      font-size: 12.5px;
+      line-height: 1.4;
+      border-radius: 4px;
+      margin: 0 4px;
+      transition: background 0.12s;
+    }
+    .out-row:hover { background: #1f2024; }
+    .out-folder {
+      cursor: pointer;
+      user-select: none;
+      color: #f1f3f4;
+      font-weight: 500;
+    }
+    .out-chev {
+      display: inline-flex;
+      width: 14px;
+      height: 14px;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      flex-shrink: 0;
+      transition: transform 0.14s ease;
+    }
+    .out-folder.open .out-chev { transform: rotate(90deg); }
+    .out-ico {
+      display: inline-flex;
+      width: 15px;
+      height: 15px;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .out-ico.folder { color: var(--accent); }
+    .out-ico.file { color: #8b949e; }
+    .out-name {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .out-meta {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .out-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .out-more-note {
+      padding: 8px 14px 4px;
+      font-size: 11.5px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      margin-top: 6px;
     }
     .nowrap { white-space: nowrap; }
   </style>
@@ -886,6 +1062,7 @@
       <div class="header-meta">
         <span id="activePill" class="badge accent">Active: (none)</span>
         <span id="storePill" class="store-pill" title="Profile &amp; secrets directory">...</span>
+        <button id="btnCacheModal" class="sm" type="button" title="Inspect &amp; clear local caches">Cache</button>
       </div>
     </header>
 
@@ -994,9 +1171,13 @@
               <div id="outputsView" class="hidden">
                 <div class="toolbar" style="margin-bottom:10px">
                   <input id="outputFilterInput" class="control" placeholder="Filter output files..." autocomplete="off" />
-                  <span id="outputFilterMeta" style="font-size:12px;color:var(--muted);font-family:var(--mono)"></span>
+                  <div class="btn-row">
+                    <span id="outputFilterMeta" style="font-size:12px;color:var(--muted);font-family:var(--mono)"></span>
+                    <button class="sm" type="button" onclick="setAllOutputFolders(true)">Expand All</button>
+                    <button class="sm" type="button" onclick="setAllOutputFolders(false)">Collapse All</button>
+                  </div>
                 </div>
-                <div id="outputsFileList" class="output-scroll-table"></div>
+                <div id="outputsFileList" class="out-tree"></div>
                 <div id="outputPreviewBox" class="preview-box hidden"></div>
               </div>
 
@@ -1134,6 +1315,28 @@
     </div>
   </div>
 
+  <!-- MODAL: CACHE & STORAGE -->
+  <div id="cacheModal" class="backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>Storage &amp; Cache</h2>
+        <button class="sm" type="button" onclick="closeModal('cacheModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:12px;color:var(--muted)">
+          Credentials (<span class="mono">access_token</span>, <span class="mono">kaggle.json</span>) and
+          <span class="mono">secrets.json</span> are never modified or deleted.
+        </div>
+        <div id="cacheStatsBody" class="stack"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeModal('cacheModal')">Close</button>
+        <button id="btnClearTokenCache" type="button" onclick="runClearCache(true, false)">Clear Token Cache</button>
+        <button id="btnClearOutputs" type="button" class="danger" onclick="runClearCache(false, true)">Clear Outputs</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: CONFIRM -->
   <div id="confirmModal" class="backdrop hidden">
     <div class="modal" role="dialog" aria-modal="true">
@@ -1178,7 +1381,12 @@
         rawText: '',
         filter: 'all',
         files: [],
+        filesHasMore: false,
         outputFilter: '',
+        expandedDirs: new Set(),
+        autoExpandedOnce: false,
+        _folderPaths: [],
+        _filePaths: [],
         preview: null,
         timer: null,
       },
@@ -1337,7 +1545,7 @@
           : p.type === 'legacy'
             ? '<span class="badge">legacy</span>'
             : '<span class="badge danger">invalid</span>';
-        const activeBadge = p.active ? '<span class="badge ok">● Active</span>' : '';
+        const activeBadge = p.active ? '<span class="badge ok"><span class="badge-dot"></span>Active</span>' : '';
         const who = p.username ? `@${esc(p.username)}` : (p.type === 'token' ? 'API token' : 'invalid credentials');
         const err = p.error ? `<div class="account-error">${esc(p.error)}</div>` : '';
         const qLoading = state.quotas[p.name] && state.quotas[p.name].loading;
@@ -1879,6 +2087,152 @@
       return out;
     }
 
+    function renderMarkdown(src) {
+      const text = String(src ?? '').replace(/\r\n?/g, '\n');
+      if (!text.trim()) return '';
+
+      function renderInline(raw) {
+        const codes = [];
+        let s = String(raw ?? '').replace(/`([^`]+)`/g, (_, code) => {
+          const idx = codes.length;
+          codes.push(`<code>${esc(code)}</code>`);
+          return `\u0000CODE${idx}\u0000`;
+        });
+        const links = [];
+        s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi, (_, label, url) => {
+          const idx = links.length;
+          links.push(`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`);
+          return `\u0000LINK${idx}\u0000`;
+        });
+        s = esc(s);
+        s = s.replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a, b) => `<strong>${a ?? b}</strong>`);
+        s = s.replace(/(^|[^\w*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
+        s = s.replace(/\u0000LINK(\d+)\u0000/g, (_, i) => links[Number(i)] || '');
+        s = s.replace(/\u0000CODE(\d+)\u0000/g, (_, i) => codes[Number(i)] || '');
+        return s;
+      }
+
+      function splitPipeRow(line) {
+        let trimmed = line.trim();
+        if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+        if (trimmed.endsWith('|')) trimmed = trimmed.slice(0, -1);
+        return trimmed.split('|').map(cell => cell.trim());
+      }
+
+      function isTableSep(line) {
+        return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(line) && line.includes('|');
+      }
+
+      const lines = text.split('\n');
+      const out = [];
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i];
+        if (!line.trim()) {
+          i++;
+          continue;
+        }
+
+        const fence = line.match(/^\s*```(.*)$/);
+        if (fence) {
+          i++;
+          const codeLines = [];
+          while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+            codeLines.push(lines[i]);
+            i++;
+          }
+          if (i < lines.length) i++;
+          out.push(`<pre><code>${esc(codeLines.join('\n'))}</code></pre>`);
+          continue;
+        }
+
+        const heading = line.match(/^\s*(#{1,4})\s+(.+?)\s*#*$/);
+        if (heading) {
+          const lvl = heading[1].length;
+          out.push(`<h${lvl}>${renderInline(heading[2])}</h${lvl}>`);
+          i++;
+          continue;
+        }
+
+        if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+          out.push('<hr>');
+          i++;
+          continue;
+        }
+
+        if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+          const headers = splitPipeRow(line);
+          const aligns = splitPipeRow(lines[i + 1]).map(c => {
+            if (c.startsWith(':') && c.endsWith(':')) return 'center';
+            if (c.endsWith(':')) return 'right';
+            return 'left';
+          });
+          i += 2;
+          const rows = [];
+          while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+            rows.push(splitPipeRow(lines[i]));
+            i++;
+          }
+          const thead = `<thead><tr>${headers.map((h, idx) => `<th style="text-align:${aligns[idx] || 'left'}">${renderInline(h)}</th>`).join('')}</tr></thead>`;
+          const tbody = rows.length
+            ? `<tbody>${rows.map(r => `<tr>${headers.map((_, idx) => `<td style="text-align:${aligns[idx] || 'left'}">${renderInline(r[idx] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody>`
+            : '';
+          out.push(`<div class="nb-md-table-wrap"><table>${thead}${tbody}</table></div>`);
+          continue;
+        }
+
+        if (/^\s*>\s?/.test(line)) {
+          const qLines = [];
+          while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+            qLines.push(lines[i].replace(/^\s*>\s?/, ''));
+            i++;
+          }
+          out.push(`<blockquote>${qLines.map(renderInline).join('<br>')}</blockquote>`);
+          continue;
+        }
+
+        if (/^\s*[-*+]\s+/.test(line)) {
+          const items = [];
+          while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+            items.push(lines[i].replace(/^\s*[-*+]\s+/, ''));
+            i++;
+          }
+          out.push(`<ul>${items.map(it => `<li>${renderInline(it)}</li>`).join('')}</ul>`);
+          continue;
+        }
+
+        if (/^\s*\d+\.\s+/.test(line)) {
+          const items = [];
+          while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+            items.push(lines[i].replace(/^\s*\d+\.\s+/, ''));
+            i++;
+          }
+          out.push(`<ol>${items.map(it => `<li>${renderInline(it)}</li>`).join('')}</ol>`);
+          continue;
+        }
+
+        const pLines = [];
+        while (
+          i < lines.length &&
+          lines[i].trim() &&
+          !/^\s*```/.test(lines[i]) &&
+          !/^\s*(#{1,4})\s+/.test(lines[i]) &&
+          !/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(lines[i]) &&
+          !(lines[i].includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) &&
+          !/^\s*>\s?/.test(lines[i]) &&
+          !/^\s*[-*+]\s+/.test(lines[i]) &&
+          !/^\s*\d+\.\s+/.test(lines[i])
+        ) {
+          pLines.push(lines[i]);
+          i++;
+        }
+        out.push(`<p>${pLines.map(renderInline).join('<br>')}</p>`);
+      }
+
+      return out.join('');
+    }
+
     function renderNotebookCells() {
       const container = document.getElementById('nbCodeView');
       const cells = state.logViewer.cells || [];
@@ -1890,7 +2244,7 @@
         if (c.cell_type !== 'code') {
           return `<div class="nb-cell">
             <div class="nb-gutter">MD</div>
-            <div class="nb-md-card">${esc(c.source)}</div>
+            <div class="nb-md-card">${renderMarkdown(c.source)}</div>
           </div>`;
         }
         const n = c.execution_count ?? (idx + 1);
@@ -1960,6 +2314,63 @@
       return `${(n / (1024 * 1024)).toFixed(2)} MB`;
     }
 
+    function buildOutputTree(files) {
+      const root = { type: 'dir', name: '', path: '', dirs: new Map(), files: [], fileCount: 0, totalBytes: 0 };
+      const allFolderPaths = [];
+
+      for (const f of files) {
+        const clean = String(f.name || '').replace(/^\.\/+|^\/+/, '');
+        if (!clean) continue;
+        const parts = clean.split('/').filter(Boolean);
+        if (!parts.length) continue;
+
+        let cur = root;
+        const sizeVal = Number.isFinite(Number(f.size)) ? Number(f.size) : 0;
+        cur.fileCount += 1;
+        cur.totalBytes += sizeVal;
+
+        for (let i = 0; i < parts.length - 1; i++) {
+          const seg = parts[i];
+          const nextPath = cur.path ? `${cur.path}/${seg}` : seg;
+          let child = cur.dirs.get(seg);
+          if (!child) {
+            child = { type: 'dir', name: seg, path: nextPath, dirs: new Map(), files: [], fileCount: 0, totalBytes: 0 };
+            cur.dirs.set(seg, child);
+            allFolderPaths.push(nextPath);
+          }
+          child.fileCount += 1;
+          child.totalBytes += sizeVal;
+          cur = child;
+        }
+        cur.files.push({ type: 'file', name: parts[parts.length - 1], path: f.name, file: f });
+      }
+
+      return { root, allFolderPaths };
+    }
+
+    function toggleOutputFolder(idx) {
+      const path = state.logViewer._folderPaths[idx];
+      if (!path) return;
+      if (state.logViewer.expandedDirs.has(path)) {
+        state.logViewer.expandedDirs.delete(path);
+      } else {
+        state.logViewer.expandedDirs.add(path);
+      }
+      renderOutputFiles();
+    }
+
+    function setAllOutputFolders(expand) {
+      const { allFolderPaths } = buildOutputTree(state.logViewer.files || []);
+      state.logViewer.expandedDirs = expand ? new Set(allFolderPaths) : new Set();
+      state.logViewer.autoExpandedOnce = true;
+      renderOutputFiles();
+    }
+
+    function previewOutputFileByIndex(idx) {
+      const filename = state.logViewer._filePaths[idx];
+      if (filename) previewOutputFile(filename);
+    }
+
     function renderOutputFiles() {
       const allFiles = state.logViewer.files || [];
       document.getElementById('outputsCount').textContent = String(allFiles.length);
@@ -1973,21 +2384,69 @@
         listEl.innerHTML = '<div style="color:var(--muted);padding:14px;">No matching output files for this version.</div>';
         return;
       }
-      listEl.innerHTML = `<table>
-        <thead><tr><th>File</th><th class="nowrap">Size</th><th class="nowrap">Created</th><th style="text-align:right">View</th></tr></thead>
-        <tbody>
-          ${files.map(f => `<tr>
-            <td class="mono">${esc(f.name)}</td>
-            <td class="mono nowrap">${esc(formatFileSize(f.size))}</td>
-            <td class="mono nowrap" style="font-size:11px;color:var(--muted)">${esc(f.creationDate || '-')}</td>
-            <td class="nowrap" style="text-align:right">
+
+      const { root } = buildOutputTree(files);
+      if (!state.logViewer.autoExpandedOnce) {
+        state.logViewer.autoExpandedOnce = true;
+        if (root.dirs.size > 0 && root.dirs.size <= 3) {
+          for (const d of root.dirs.values()) {
+            state.logViewer.expandedDirs.add(d.path);
+          }
+        }
+      }
+
+      const folderPaths = [];
+      const filePaths = [];
+      const chevSvg = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>';
+      const folderSvg = '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><path d="M1.75 2A1.75 1.75 0 000 3.75v8.5C0 13.216.784 14 1.75 14h12.5A1.75 1.75 0 0016 12.25v-6.5A1.75 1.75 0 0014.25 4H7.5L6.16 2.44A1.75 1.75 0 004.84 2H1.75z"/></svg>';
+      const fileSvg = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M3.5 1.75h6l3 3v9.5a.75.75 0 01-.75.75h-8.25a.75.75 0 01-.75-.75V2.5a.75.75 0 01.75-.75z"/><path d="M9.5 1.75v3h3"/></svg>';
+
+      const rows = [];
+      function walk(node, depth) {
+        const dirs = Array.from(node.dirs.values()).sort((a, b) => a.name.localeCompare(b.name));
+        for (const d of dirs) {
+          const isOpen = Boolean(q) || state.logViewer.expandedDirs.has(d.path);
+          const fIdx = folderPaths.length;
+          folderPaths.push(d.path);
+          const sizeLabel = d.totalBytes > 0 ? ` · ${formatFileSize(d.totalBytes)}` : '';
+          rows.push(`<div class="out-row out-folder ${isOpen ? 'open' : ''}" style="--depth:${depth}" onclick="toggleOutputFolder(${fIdx})" role="button" tabindex="0">
+            <span class="out-chev">${chevSvg}</span>
+            <span class="out-ico folder">${folderSvg}</span>
+            <span class="out-name" title="${esc(d.path)}">${esc(d.name)}</span>
+            <span class="out-meta">${d.fileCount} ${d.fileCount === 1 ? 'file' : 'files'}${esc(sizeLabel)}</span>
+          </div>`);
+          if (isOpen) {
+            walk(d, depth + 1);
+          }
+        }
+
+        const leafFiles = [...node.files].sort((a, b) => a.name.localeCompare(b.name));
+        for (const item of leafFiles) {
+          const f = item.file;
+          const idx = filePaths.length;
+          filePaths.push(f.name);
+          const metaText = f.size != null ? formatFileSize(f.size) : '';
+          rows.push(`<div class="out-row out-file" style="--depth:${depth}">
+            <span class="out-chev"></span>
+            <span class="out-ico file">${fileSvg}</span>
+            <span class="out-name" title="${esc(f.name)}">${esc(item.name)}</span>
+            ${metaText ? `<span class="out-meta">${esc(metaText)}</span>` : ''}
+            <span class="out-actions">
               ${f.previewable
-                ? `<button class="sm" type="button" onclick="previewOutputFile('${esc(f.name)}')">Preview</button>`
+                ? `<button class="sm" type="button" onclick="previewOutputFileByIndex(${idx})">Preview</button>`
                 : '<span class="badge">Binary</span>'}
-            </td>
-          </tr>`).join('')}
-        </tbody>
-      </table>`;
+            </span>
+          </div>`);
+        }
+      }
+
+      walk(root, 0);
+      state.logViewer._folderPaths = folderPaths;
+      state.logViewer._filePaths = filePaths;
+      const moreNote = (!q && state.logViewer.filesHasMore)
+        ? `<div class="out-more-note">Showing first ${allFiles.length} files. Use Download to fetch the full output archive.</div>`
+        : '';
+      listEl.innerHTML = rows.join('') + moreNote;
     }
 
     function renderOutputPreview() {
@@ -2068,21 +2527,23 @@
       const { profile, ref, version } = state.logViewer;
       const verArg = version === 'latest' ? null : version;
       document.getElementById('logTerminal').innerHTML = '<div style="color:var(--muted)">Fetching logs...</div>';
-      const [stRes, logRes, filesRes] = await Promise.all([
-        api('/api/kernels/status', { method: 'POST', body: { profile, ref, version: verArg } }),
-        api('/api/kernels/logs', { method: 'POST', body: { profile, ref, version: verArg } }),
-        api('/api/kernels/files', { method: 'POST', body: { profile, ref, version: verArg } }),
-      ]);
-      state.kernelStatuses[ref] = stRes.status;
-      state.logViewer.status = stRes.status;
-      state.logViewer.entries = logRes.entries || [];
-      state.logViewer.rawText = logRes.raw_text || '';
-      state.logViewer.files = filesRes.files || [];
-      updateLogStatusBadge(stRes.status);
+      const bundle = await api('/api/kernels/bundle', {
+        method: 'POST',
+        body: { profile, ref, version: verArg, include_detail: false },
+      });
+      state.kernelStatuses[ref] = bundle.status;
+      state.logViewer.status = bundle.status;
+      state.logViewer.entries = bundle.entries || [];
+      state.logViewer.rawText = bundle.raw_text || '';
+      state.logViewer.files = bundle.files || [];
+      state.logViewer.filesHasMore = Boolean(bundle.has_more);
+      state.logViewer.expandedDirs = new Set();
+      state.logViewer.autoExpandedOnce = false;
+      updateLogStatusBadge(bundle.status);
       renderKernels();
       renderLogEntries();
       renderOutputFiles();
-      if (stRes.status === 'COMPLETE' || stRes.status === 'ERROR') {
+      if (bundle.status === 'COMPLETE' || bundle.status === 'ERROR') {
         stopLogAutoRefresh();
       }
     }
@@ -2099,6 +2560,8 @@
       if (!keepVersion || isNewKernel) {
         state.logViewer.version = 'latest';
         state.logViewer.preview = null;
+        state.logViewer.expandedDirs = new Set();
+        state.logViewer.autoExpandedOnce = false;
         renderOutputPreview();
       }
       document.getElementById('logViewerTitle').textContent = `${ref} (${profile})`;
@@ -2107,23 +2570,89 @@
       document.getElementById('inspectorEmpty').classList.add('hidden');
       document.getElementById('inspectorContent').classList.remove('hidden');
       setInspectorView(state.logViewer.subView || 'notebook');
+      document.getElementById('logTerminal').innerHTML = '<div style="color:var(--muted)">Loading notebook...</div>';
       try {
-        if (isNewKernel || !state.logViewer.versions.length) {
-          const detailRes = await api('/api/kernels/detail', { method: 'POST', body: { profile, ref } }).catch(() => ({ versions: [], cells: [], inputs: {}, runtime: {} }));
-          state.logViewer.versions = detailRes.versions || [];
-          state.logViewer.cells = detailRes.cells || [];
-          state.logViewer.inputs = detailRes.inputs || { datasets: [], kernels: [], competitions: [], models: [] };
-          state.logViewer.runtime = detailRes.runtime || {};
+        const needDetail = isNewKernel || !state.logViewer.versions.length;
+        const verArg = state.logViewer.version === 'latest' ? null : state.logViewer.version;
+        const bundle = await api('/api/kernels/bundle', {
+          method: 'POST',
+          body: { profile, ref, version: verArg, include_detail: needDetail },
+        });
+        if (bundle.detail) {
+          state.logViewer.versions = bundle.detail.versions || [];
+          state.logViewer.cells = bundle.detail.cells || [];
+          state.logViewer.inputs = bundle.detail.inputs || { datasets: [], kernels: [], competitions: [], models: [] };
+          state.logViewer.runtime = bundle.detail.runtime || {};
           renderVersionSelect(state.logViewer.versions, state.logViewer.version);
           renderNotebookCells();
           renderNotebookInputs();
         }
-        await loadVersionInspectorData();
+        state.kernelStatuses[ref] = bundle.status;
+        state.logViewer.status = bundle.status;
+        state.logViewer.entries = bundle.entries || [];
+        state.logViewer.rawText = bundle.raw_text || '';
+        state.logViewer.files = bundle.files || [];
+        state.logViewer.filesHasMore = Boolean(bundle.has_more);
+        updateLogStatusBadge(bundle.status);
+        renderKernels();
+        renderLogEntries();
+        renderOutputFiles();
+        if (bundle.status === 'COMPLETE' || bundle.status === 'ERROR') {
+          stopLogAutoRefresh();
+        }
       } catch (err) {
         document.getElementById('logTerminal').innerHTML = `<div class="account-error">${esc(err.message)}</div>`;
         toast(err.message, 'err');
       }
     }
+
+    function renderCacheStats(stats) {
+      const tc = stats.token_cache || { files: 0, bytes: 0, path: '' };
+      const out = stats.outputs || { files: 0, bytes: 0, path: '' };
+      document.getElementById('cacheStatsBody').innerHTML = `
+        <div class="input-section" style="margin-bottom:0">
+          <div class="input-item">
+            <div>
+              <div style="font-weight:600;color:var(--text)">Token Introspection Cache</div>
+              <div style="font-size:11px;color:var(--muted)">${esc(tc.files)} file(s) · ${esc(tc.path)}</div>
+            </div>
+            <span class="badge">${esc(formatFileSize(tc.bytes))}</span>
+          </div>
+          <div class="input-item">
+            <div>
+              <div style="font-weight:600;color:var(--text)">Downloaded Notebook Outputs</div>
+              <div style="font-size:11px;color:var(--muted)">${esc(out.files)} file(s) · ${esc(out.path)}</div>
+            </div>
+            <span class="badge">${esc(formatFileSize(out.bytes))}</span>
+          </div>
+        </div>`;
+    }
+
+    async function openCacheModal() {
+      openModal('cacheModal');
+      document.getElementById('cacheStatsBody').innerHTML = '<div style="color:var(--muted)">Calculating...</div>';
+      try {
+        const stats = await api('/api/cache');
+        renderCacheStats(stats);
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    }
+
+    async function runClearCache(tokenCache, outputs) {
+      try {
+        const res = await api('/api/cache/clear', {
+          method: 'POST',
+          body: { token_cache: tokenCache, outputs },
+        });
+        renderCacheStats(res.stats);
+        toast(`Cleared ${res.removed_files} file(s), freed ${formatFileSize(res.freed_bytes)}`);
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    }
+
+    document.getElementById('btnCacheModal').addEventListener('click', openCacheModal);
 
     async function downloadKernelOutput(ref, profile = state.nbProfile, version = state.logViewer.version) {
       if (!profile) return;

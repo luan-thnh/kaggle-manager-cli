@@ -199,3 +199,27 @@ def test_ui_quota_all_and_single_profile(ui_server, monkeypatch):
     assert status == 200
     assert single_res["entries"][0]["profile"] == "lab"
     assert calls[1] == ["lab"]
+
+
+def test_ui_cache_endpoints(ui_server, tmp_path, monkeypatch):
+    base_url, token = ui_server
+    fake_home = tmp_path / "home"
+    out_dir = fake_home / "kaggle-outputs" / "demo"
+    out_dir.mkdir(parents=True)
+    (out_dir / "file.txt").write_text("12345")
+    monkeypatch.setenv("HOME", str(fake_home))
+
+    status, stats, _ = _request(base_url, "/api/cache", token=token)
+    assert status == 200
+    assert stats["outputs"]["files"] == 1
+
+    status, cleared, _ = _request(
+        base_url,
+        "/api/cache/clear",
+        method="POST",
+        token=token,
+        body={"token_cache": True, "outputs": True},
+    )
+    assert status == 200
+    assert cleared["removed_files"] == 1
+    assert cleared["stats"]["outputs"]["files"] == 0

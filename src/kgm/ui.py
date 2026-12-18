@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from kgm import __version__
 from kgm.kernels import (
     download_kernel_output,
+    get_kernel_bundle,
     get_kernel_detail,
     get_kernel_logs,
     get_kernel_status,
@@ -31,9 +32,11 @@ from kgm.cli import (
     _parse_legacy_json,
     _validate_legacy,
     check_quotas,
+    clear_cache,
     current,
     diagnose_profiles,
     format_env_exports,
+    get_cache_stats,
     list_profiles,
     remove_profile,
     root,
@@ -285,6 +288,31 @@ def _make_handler(session_token: str) -> type[BaseHTTPRequestHandler]:
                         raise ProfileError("page_size must be an integer") from exc
                     kernels = list_profile_kernels(profile, page_size=page_size)
                     self._send_json(HTTPStatus.OK, {"profile": profile, "kernels": kernels})
+                    return
+
+                if method == "GET" and path == "/api/cache":
+                    self._send_json(HTTPStatus.OK, get_cache_stats())
+                    return
+
+                if method == "POST" and path == "/api/cache/clear":
+                    body = self._read_json_body()
+                    token_cache = bool(body.get("token_cache", True))
+                    outputs = bool(body.get("outputs", False))
+                    self._send_json(HTTPStatus.OK, clear_cache(token_cache=token_cache, outputs=outputs))
+                    return
+
+                if method == "POST" and path == "/api/kernels/bundle":
+                    body = self._read_json_body()
+                    profile = str(body.get("profile") or current() or "").strip()
+                    ref = str(body.get("ref") or "").strip()
+                    version = body.get("version")
+                    include_detail = bool(body.get("include_detail", True))
+                    if not profile:
+                        raise ProfileError("Missing profile")
+                    self._send_json(
+                        HTTPStatus.OK,
+                        get_kernel_bundle(profile, ref, version, include_detail=include_detail),
+                    )
                     return
 
                 if method == "POST" and path == "/api/kernels/versions":

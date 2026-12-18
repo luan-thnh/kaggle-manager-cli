@@ -28,6 +28,7 @@ automatic rotation or quota-based switching.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import getpass
 import json
 import os
@@ -495,8 +496,38 @@ def _doctor(names: list[str]) -> int:
     return 1 if problems else 0
 
 
+def _check_single_quota(name: str, is_invalid: bool) -> tuple[list[dict], int]:
+    if is_invalid:
+        return [{"profile": name, "error": "invalid profile; run 'kgm accounts doctor'"}], 1
+    command = [sys.executable, "-m", "kgm", "--profile", name, "quota", "-v"]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=120)
+    except subprocess.TimeoutExpired:
+        return [{"profile": name, "error": "quota check timed out after 120s"}], 1
+    rows = [line.split(",") for line in result.stdout.splitlines() if "," in line]
+    rows = [row for row in rows if len(row) >= 5 and row[0] in {"GPU", "TPU"}]
+    if result.returncode != 0 or not rows:
+        detail = (result.stderr or result.stdout).strip().splitlines()
+        return [{"profile": name, "error": detail[-1] if detail else "no quota returned"}], 1
+    profile_entries: list[dict] = []
+    for resource, used, remaining, total, refresh in (row[:5] for row in rows):
+        refresh_clean = refresh.strip()
+        resets = f"{refresh_clean.replace('T', ' ')[:16]} UTC" if refresh_clean else "-"
+        profile_entries.append(
+            {
+                "profile": name,
+                "resource": resource,
+                "remaining": remaining,
+                "used": used,
+                "total": total,
+                "resets": resets,
+            }
+        )
+    return profile_entries, 0
+
+
 def check_quotas(names: list[str] | None = None) -> tuple[list[dict], int]:
-    """Query GPU/TPU quota per profile in isolated subprocesses."""
+    """Query GPU/TPU quota per profile concurrently in isolated subprocesses."""
     if names:
         selected = list(names)
         for name in selected:
@@ -511,39 +542,138 @@ def check_quotas(names: list[str] | None = None) -> tuple[list[dict], int]:
 
     failures = 0
     entries: list[dict] = []
-    for name in selected:
-        if name in invalid_names:
-            failures += 1
-            entries.append({"profile": name, "error": "invalid profile; run 'kgm accounts doctor'"})
-            continue
-        command = [sys.executable, "-m", "kgm", "--profile", name, "quota", "-v"]
-        try:
-            result = subprocess.run(command, capture_output=True, text=True, check=False, timeout=120)
-        except subprocess.TimeoutExpired:
-            failures += 1
-            entries.append({"profile": name, "error": "quota check timed out after 120s"})
-            continue
-        rows = [line.split(",") for line in result.stdout.splitlines() if "," in line]
-        rows = [row for row in rows if len(row) >= 5 and row[0] in {"GPU", "TPU"}]
-        if result.returncode != 0 or not rows:
-            failures += 1
-            detail = (result.stderr or result.stdout).strip().splitlines()
-            entries.append({"profile": name, "error": detail[-1] if detail else "no quota returned"})
-            continue
-        for resource, used, remaining, total, refresh in (row[:5] for row in rows):
-            refresh_clean = refresh.strip()
-            resets = f"{refresh_clean.replace('T', ' ')[:16]} UTC" if refresh_clean else "-"
-            entries.append(
-                {
-                    "profile": name,
-                    "resource": resource,
-                    "remaining": remaining,
-                    "used": used,
-                    "total": total,
-                    "resets": resets,
-                }
-            )
+    if len(selected) <= 1:
+        for name in selected:
+            prof_entries, prof_fail = _check_single_quota(name, name in invalid_names)
+            entries.extend(prof_entries)
+            failures += prof_fail
+        return entries, failures
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(4, len(selected))) as executor:
+        futures = [executor.submit(_check_single_quota, name, name in invalid_names) for name in selected]
+        for fut in futures:
+            prof_entries, prof_fail = fut.result()
+            entries.extend(prof_entries)
+            failures += prof_fail
     return entries, failures
+
+
+def _outputs_dir() -> Path:
+    return (Path.home() / "kaggle-outputs").resolve()
+
+
+def _dir_size_and_count(directory: Path) -> tuple[int, int]:
+    if not directory.is_dir() or directory.is_symlink():
+        return 0, 0
+    total_bytes = 0
+    file_count = 0
+    for item in directory.rglob("*"):
+        if item.is_file() and not item.is_symlink():
+            try:
+                total_bytes += item.stat().st_size
+                file_count += 1
+            except OSError:
+                pass
+    return total_bytes, file_count
+
+
+def get_cache_stats() -> dict:
+    """Inspect non-credential cache & downloaded outputs sizes without touching secrets."""
+    base = root()
+    token_files = 0
+    token_bytes = 0
+    if base.is_dir():
+        for entry in base.iterdir():
+            if entry.name.startswith(".") or entry.is_symlink() or not entry.is_dir():
+                continue
+            cache_file = entry / "access_token_cache.json"
+            if cache_file.is_file() and not cache_file.is_symlink():
+                try:
+                    token_bytes += cache_file.stat().st_size
+                    token_files += 1
+                except OSError:
+                    pass
+
+    out_dir = _outputs_dir()
+    out_bytes, out_files = _dir_size_and_count(out_dir)
+    return {
+        "token_cache": {"path": str(base), "files": token_files, "bytes": token_bytes},
+        "outputs": {"path": str(out_dir), "files": out_files, "bytes": out_bytes},
+        "total_bytes": token_bytes + out_bytes,
+    }
+
+
+def clear_cache(*, token_cache: bool = True, outputs: bool = False) -> dict:
+    """Delete selected caches (never touches credentials, .current, or secrets.json)."""
+    removed_files = 0
+    freed_bytes = 0
+
+    if token_cache:
+        base = root()
+        if base.is_dir():
+            for entry in base.iterdir():
+                if entry.name.startswith(".") or entry.is_symlink() or not entry.is_dir():
+                    continue
+                cache_file = entry / "access_token_cache.json"
+                if cache_file.is_file() and not cache_file.is_symlink():
+                    try:
+                        freed_bytes += cache_file.stat().st_size
+                        cache_file.unlink()
+                        removed_files += 1
+                    except OSError:
+                        pass
+
+    if outputs:
+        out_dir = _outputs_dir()
+        if out_dir.is_dir() and not out_dir.is_symlink():
+            out_bytes, out_files = _dir_size_and_count(out_dir)
+            try:
+                shutil.rmtree(out_dir)
+                freed_bytes += out_bytes
+                removed_files += out_files
+            except OSError as exc:
+                raise ProfileError(f"Cannot clear {out_dir}: {exc.strerror or exc}") from exc
+
+    return {
+        "removed_files": removed_files,
+        "freed_bytes": freed_bytes,
+        "stats": get_cache_stats(),
+    }
+
+
+def cache_cli(argv: list[str]) -> int:
+    """CLI handler for ``kgm cache``."""
+    parser = argparse.ArgumentParser(
+        prog="kgm cache",
+        description="Inspect or clear kgm caches (credentials and secrets are never touched).",
+    )
+    sub = parser.add_subparsers(dest="action", required=True)
+    status_p = sub.add_parser("status", help="show cache & downloaded output sizes")
+    status_p.add_argument("--json", action="store_true", help="machine-readable output")
+
+    clear_p = sub.add_parser("clear", help="clear selected caches")
+    clear_p.add_argument("--outputs", action="store_true", help="clear ~/kaggle-outputs instead of token cache")
+    clear_p.add_argument("--all", action="store_true", help="clear both token cache and ~/kaggle-outputs")
+
+    args = parser.parse_args(argv)
+    if args.action == "status":
+        stats = get_cache_stats()
+        if args.json:
+            print(json.dumps(stats, indent=2))
+        else:
+            tc = stats["token_cache"]
+            out = stats["outputs"]
+            print(f"Token cache:        {tc['files']} file(s), {tc['bytes']} bytes ({tc['path']})")
+            print(f"Downloaded outputs: {out['files']} file(s), {out['bytes']} bytes ({out['path']})")
+        return 0
+    if args.action == "clear":
+        clear_tokens = True if args.all or not args.outputs else False
+        clear_outs = bool(args.all or args.outputs)
+        res = clear_cache(token_cache=clear_tokens, outputs=clear_outs)
+        print(f"Cleared {res['removed_files']} file(s), freed {res['freed_bytes']} bytes")
+        return 0
+    parser.error(f"unknown action {args.action!r}")  # pragma: no cover
+    return 2
 
 
 def _quota(names: list[str]) -> int:
@@ -812,6 +942,8 @@ def main(argv: list[str] | None = None) -> int:
             from kgm.ui import ui_cli
 
             return ui_cli(args[1:])
+        if args and args[0] == "cache":
+            return cache_cli(args[1:])
         if args and args[0] in {"-h", "--help", "help"}:
             print(_MANAGER_HELP)
             return 0

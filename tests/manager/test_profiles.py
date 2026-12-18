@@ -590,3 +590,32 @@ def test_quota_reports_invalid_profile_and_empty_refresh(tmp_path, capsys, monke
     assert "good" in out
     assert " UTC" not in out
     assert " -" in out
+
+
+def test_cache_stats_and_clear_preserves_credentials(tmp_path, capsys, monkeypatch):
+    from kgm.cli import clear_cache, get_cache_stats
+
+    add_token(tmp_path, name="lab")
+    (profile_path("lab") / "access_token_cache.json").write_text('{"hash":"user"}')
+    fake_home = tmp_path / "home"
+    out_dir = fake_home / "kaggle-outputs" / "demo"
+    out_dir.mkdir(parents=True)
+    (out_dir / "result.txt").write_text("hello\n")
+    monkeypatch.setenv("HOME", str(fake_home))
+
+    stats = get_cache_stats()
+    assert stats["token_cache"]["files"] == 1
+    assert stats["outputs"]["files"] == 1
+    assert stats["total_bytes"] > 0
+
+    assert main(["cache", "status"]) == 0
+    out = capsys.readouterr().out
+    assert "Token cache:" in out and "Downloaded outputs:" in out
+
+    cleared = clear_cache(token_cache=True, outputs=True)
+    assert cleared["removed_files"] == 2
+    assert not (profile_path("lab") / "access_token_cache.json").exists()
+    assert not out_dir.exists()
+    # Credentials must remain untouched
+    assert (profile_path("lab") / "access_token").is_file()
+    assert load_profile("lab")["type"] == "token"

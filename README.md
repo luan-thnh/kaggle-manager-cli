@@ -2,69 +2,123 @@
   <img src="docs/assets/banner.svg" alt="Kaggle Manager CLI (kgm)" width="100%" />
 </p>
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.11+" />
+  <img src="https://img.shields.io/badge/Kaggle_CLI-2.2.5-20BEFF?style=flat-square&logo=kaggle&logoColor=white" alt="Kaggle CLI 2.2.5" />
+  <img src="https://img.shields.io/badge/Web_UI-kgm_ui-F9C80E?style=flat-square" alt="Local Web UI" />
+  <img src="https://img.shields.io/badge/License-Apache--2.0-56D364?style=flat-square" alt="License Apache-2.0" />
+</p>
+
 # Kaggle Manager CLI (`kgm`)
 
-Profile-aware Kaggle CLI: the **full official [Kaggle CLI](https://github.com/Kaggle/kaggle-cli)**
-(2.2.5, vendored) plus the **profile-directory design of
-[kaggle-switch](https://github.com/ridh21/kaggle-switch)**, integrated into one
-installable command.
+## About
 
-Every upstream command works unchanged — competitions, datasets,
-kernels/notebooks, models, files, forums, benchmarks, config, auth, quota and
-search — and each command runs as exactly one selected account profile.
+**Kaggle Manager CLI (`kgm`)** is a profile-aware wrapper around the official **[Kaggle CLI](https://github.com/Kaggle/kaggle-cli)** (`2.2.5`, vendored) combined with the isolated profile-directory design of **[kaggle-switch](https://github.com/ridh21/kaggle-switch)** and a local **dark-mode Web Dashboard (`kgm ui`)**.
 
-> **Intended use.** Profiles are for authorized accounts of distinct people
-> (shared lab machine, team members) or a personal plus an organisation
-> account. Kaggle allows one account per person; using extra accounts to get
-> around GPU or submission limits can get all of them banned. `kgm`
-> deliberately has **no automatic rotation or quota-based switching**.
+Instead of manually swapping `~/.kaggle/kaggle.json` or `access_token` files and risking credential leaks across terminals, `kgm` stores each account in its own locked-down profile directory (`0700` / `0600`), isolates every command at runtime, and gives you one clean interface to:
 
-## Install
+- Switch between authorized Kaggle accounts in one command (`kgm accounts use <name>`)
+- Check live **GPU/TPU quota hours** across all profiles in parallel (`kgm accounts quota`)
+- Browse **Notebooks, Inputs, Output Folder Trees, and Live Logs** in your browser without downloading heavy checkpoints (`kgm ui`)
+- Store essential dev/ML tokens (`GITHUB_TOKEN`, `HF_TOKEN`, `WANDB_API_KEY`, ...) in a local vault (`kgm secrets`)
+- Inspect and safely clear temporary CLI/output caches without touching credentials (`kgm cache`)
 
-Python 3.11+:
+> **Intended use.** Profiles are for authorized accounts of distinct people (shared lab machine, team members) or a personal plus an organization account. Kaggle allows one account per person; using extra accounts to bypass GPU or submission limits can get all of them banned. `kgm` deliberately has **no automatic rotation or quota-based switching**.
+
+---
+
+## Key Features
+
+| Area | What you get |
+| :--- | :--- |
+| **Isolated Multi-Profile CLI** | Every upstream `kaggle` command (`competitions`, `datasets`, `kernels`, `models`, `files`, `quota`, `search`, ...) works unchanged under a single selected profile. |
+| **Local Dark Web UI (`kgm ui`)** | Localhost-only (`127.0.0.1`) dashboard protected by a per-session `X-KGM-Token` + `Origin` check. |
+| **Inline GPU & TPU Quota** | Parallel subprocess quota check per profile showing remaining weekly GPU/TPU hours and reset timestamps. |
+| **Notebook & Output Inspector** | Split-pane notebook browser with **Notebook** (rendered Markdown + Python syntax highlighting), **Input**, **Output** (collapsible folder tree + in-memory text/image preview), and **Logs** (`stdout`/`stderr` + auto-refresh) + version picker. |
+| **Secret Keys Vault** | Store `GITHUB_TOKEN`, `HF_TOKEN`, `WANDB_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, or custom keys in `~/.config/kaggle-accounts/secrets.json` (`0600`). |
+| **Safe Cache Manager** | Inspect and clear Kaggle token-introspection caches (`~/.cache/kaggle`) or downloaded outputs (`~/kaggle-outputs`) via CLI or UI without touching credentials. |
+
+---
+
+## Quick Start
+
+### 1. Install (Python 3.11+)
 
 ```bash
 pipx install git+https://github.com/luan-thnh/kaggle-manager-cli
-# or, from a checkout:
+# or, from a local checkout:
 python -m pip install .
 ```
 
-This installs `kgm` (alias `kaggle-manager`). **Prefer `pipx`** so the vendored
-`kaggle` package cannot be overwritten by an upstream `pip install -U kaggle`
-in the same environment (which would disable the managed-profile guard). Use
-`kgm` wherever you would use `kaggle`, plus profile selection.
+> **Prefer `pipx`** so an upstream `pip install -U kaggle` in another environment cannot overwrite the vendored managed-profile guard.
 
-## Profiles
+### 2. Add a Kaggle profile
 
 ```bash
-kgm accounts add lab --token                       # prompt for a KGAT_ API token
-kgm accounts add colleague --file ~/kaggle.json    # legacy JSON, auto-detected
-kgm accounts add work --file ~/access_token        # token file, auto-detected
-kgm accounts add old --legacy                      # prompt username + legacy key
-kgm accounts list                                  # * marks the active profile
-kgm accounts use lab                               # default profile for kgm
-kgm accounts current
-kgm accounts doctor                                # offline format/permission checks
-kgm accounts quota                                 # GPU/TPU quota per profile (live)
-kgm accounts env lab                               # shell exports for plain kaggle CLI
-kgm accounts remove colleague                      # asks first; -y to skip
-kgm accounts add lab --token --force               # replace stored credentials
+kgm accounts add lab --token                     # prompt for KGAT_ API token
+kgm accounts use lab                             # set default active profile
+kgm accounts quota                               # check live GPU/TPU hours
 ```
 
-Profiles live in `~/.config/kaggle-accounts/<name>/` (override with
-`KGM_HOME`; an existing kaggle-switch store is reused via `KGS_HOME`).
-Directories are `700`, credential files `600`. A profile holds either an
-`access_token` (modern `KGAT_...`) or a legacy `kaggle.json`
-(`{"username": ..., "key": ...}`) — never both.
-
-## Running Kaggle commands
+### 3. Open the Web Dashboard (optional)
 
 ```bash
-kgm kernels list --mine                            # active profile
-kgm --profile colleague datasets list --mine       # one command, another profile
-kgm run colleague -- kernels list --mine           # same, kaggle-switch style
+kgm ui                                           # opens http://127.0.0.1:8791
+kgm ui --port 9000 --no-browser                  # custom port / headless
+```
+
+---
+
+## Web UI Walkthrough (`kgm ui`)
+
+### Accounts & Inline GPU/TPU Quota
+
+Manage profiles (via `KGAT_` token, legacy `kaggle.json`, or file upload), switch the active profile, run `Doctor`, copy shell `env` exports, and monitor weekly GPU/TPU hours per account:
+
+![Kaggle Accounts UI](docs/assets/ui-accounts.png)
+
+### Notebooks, Version Picker & Output Folder Tree
+
+Inspect notebook cells (with rendered Markdown tables/headings and highlighted Python), attached inputs, collapsible **Output folder trees** with zero-disk text/image previews, and live `stdout`/`stderr` logs across versions (`Latest`, `vN`, ...):
+
+![Notebooks & Logs UI](docs/assets/ui-notebooks.png)
+
+### Essential Secret Keys Vault
+
+Manage common ML/dev tokens alongside your Kaggle profiles and export them into your shell in one command:
+
+![Secret Keys UI](docs/assets/ui-secrets.png)
+
+---
+
+## CLI Cheat Sheet
+
+### Profiles (`kgm accounts`)
+
+```bash
+kgm accounts add lab --token                     # KGAT_ API token
+kgm accounts add colleague --file ~/kaggle.json  # legacy JSON, auto-detected
+kgm accounts add work --file ~/access_token      # token file, auto-detected
+kgm accounts add old --legacy                    # prompt username + legacy key
+kgm accounts list                                # * marks active profile
+kgm accounts use lab                             # set active profile
+kgm accounts current                             # show active profile
+kgm accounts doctor                              # offline format/permission checks
+kgm accounts quota                               # live GPU/TPU quota per profile
+kgm accounts env lab                             # shell exports for plain kaggle CLI
+kgm accounts remove colleague                    # asks first; -y to skip
+```
+
+Profiles live in `~/.config/kaggle-accounts/<name>/` (override with `KGM_HOME`; an existing `kaggle-switch` store is reused via `KGS_HOME`). Directories are `700`, credential files `600`. A profile holds either an `access_token` (`KGAT_...`) or a legacy `kaggle.json` — never both.
+
+### Running Kaggle Commands
+
+```bash
+kgm kernels list --mine                          # active profile
+kgm --profile colleague datasets list --mine     # one command, another profile
+kgm run colleague -- kernels list --mine         # kaggle-switch style
 kgm kernels push -p ./experiment --accelerator NvidiaTeslaT4
-kgm kernels push -p ./experiment --no-run          # save version without running
+kgm kernels push -p ./experiment --no-run        # save version without running
 kgm kernels status owner/notebook
 kgm kernels logs owner/notebook
 kgm kernels output owner/notebook -p ./results
@@ -72,87 +126,50 @@ kgm datasets create -p ./dataset
 kgm datasets version -p ./dataset -m "Update training data"
 kgm quota
 kgm search "unet"
-kgm --default-auth kernels list --mine             # your ~/.kaggle / OAuth login
-kgm kernels push --help                            # upstream help, forwarded
+kgm --default-auth kernels list --mine           # use ~/.kaggle / OAuth login
+kgm kernels push --help                          # upstream help, forwarded
 ```
 
-Attach inputs to a notebook through `kernel-metadata.json`
-(`dataset_sources`, `kernel_sources`, `competition_sources`, `model_sources`)
-and push as usual; see [docs/kernels.md](docs/kernels.md) and
-[docs/kernels_metadata.md](docs/kernels_metadata.md). The full upstream
-command reference is in [docs/](docs/README.md).
+Attach inputs to a notebook through `kernel-metadata.json` (`dataset_sources`, `kernel_sources`, `competition_sources`, `model_sources`); see [docs/kernels.md](docs/kernels.md) and [docs/kernels_metadata.md](docs/kernels_metadata.md). Full upstream command reference is in [docs/](docs/README.md).
 
-Notes:
-
-* `kgm auth ...` is disabled inside a managed profile (OAuth credentials live
-  outside profiles). Use `kgm --default-auth auth login` for the default
-  login.
-* `kgm config set/unset username|key|token` is blocked inside a profile so a
-  stray command cannot overwrite its credentials; other config keys
-  (`path`, `competition`, ...) work and are stored per profile.
-* Sharing a private dataset/notebook with collaborators is not exposed by
-  the upstream CLI; do it on the Kaggle website.
-
-## Local Web UI (`kgm ui`)
-
-Launch a Kaggle-themed local dark-mode dashboard to manage Kaggle accounts
-(add via `KGAT_` token, legacy key, or file upload, switch active profile, run
-Doctor, check **per-account GPU/TPU quota hours**, copy `env` exports) and
-essential developer secret keys:
+### Secret Keys (`kgm secrets`)
 
 ```bash
-kgm ui                                             # binds 127.0.0.1:8791 and opens browser
-kgm ui --port 9000 --no-browser
-```
-
-The UI server binds to `127.0.0.1` by default and protects every `/api/*` call
-with a per-session `X-KGM-Token` header and `Origin` check.
-
-### Kaggle Accounts & Inline GPU/TPU Quota
-
-![Kaggle Accounts UI](docs/assets/ui-accounts.png)
-
-### Notebooks, Version Picker & Output Preview
-
-Inspect logs (`stdout`/`stderr`), switch between notebook versions (`Latest`,
-`vN`, ...), and preview text or image output files directly in the browser
-without downloading large checkpoints to disk:
-
-![Notebooks & Logs UI](docs/assets/ui-notebooks.png)
-
-### Essential Secret Keys Vault
-
-![Secret Keys UI](docs/assets/ui-secrets.png)
-
-## Essential Secret Keys (`kgm secrets`)
-
-Store common ML/dev tokens (`GITHUB_TOKEN`, `HF_TOKEN`, `WANDB_API_KEY`,
-`OPENAI_API_KEY`, `GEMINI_API_KEY`, or custom keys) alongside your profiles in
-`~/.config/kaggle-accounts/secrets.json` (`0600`):
-
-```bash
-kgm secrets set GITHUB_TOKEN                       # prompts without echoing
-kgm secrets list                                   # masked previews only
-eval "$(kgm secrets env)"                          # export all into current shell
+kgm secrets set GITHUB_TOKEN                     # prompts without echoing
+kgm secrets list                                 # masked previews only
+eval "$(kgm secrets env)"                        # export all into current shell
 kgm secrets remove GITHUB_TOKEN
 ```
 
-## How isolation works
+### Storage & Cache (`kgm cache`)
 
-Before any upstream code is imported, `kgm`:
+```bash
+kgm cache status                                 # show token cache & output sizes
+kgm cache clear                                  # clear token introspection cache only
+kgm cache clear --outputs                        # also clear ~/kaggle-outputs
+kgm cache clear --all -y                         # clear both without prompt
+```
 
-1. drops every inherited `KAGGLE_*` variable, so shell credentials can never
-   override the selected profile;
-2. points `KAGGLE_CONFIG_DIR` at the profile directory, so config and the
-   token-username cache are per-profile;
-3. sets `KGM_MANAGED_PROFILE=1`, which makes the vendored CLI authenticate as
-   exactly that profile or fail — no fallback to a stray
-   `~/.kaggle/access_token`, OAuth credentials, or anonymous access. A legacy
-   profile therefore cannot be silently replaced by somebody else's token
-   file, which is the classic kaggle-switch footgun.
+> Clearing cache **never** modifies or deletes credentials (`access_token`, `kaggle.json`, `.current`, or `secrets.json`).
 
-`kgm accounts quota` runs each profile in its own subprocess, so in-process
-state can never leak between accounts.
+---
+
+## How Isolation Works
+
+Before any upstream Kaggle code is imported, `kgm`:
+
+1. Drops every inherited `KAGGLE_*` environment variable so shell state cannot override the selected profile.
+2. Points `KAGGLE_CONFIG_DIR` at the profile directory so config and token-username cache stay per-profile.
+3. Sets `KGM_MANAGED_PROFILE=1`, forcing the vendored CLI to authenticate as that exact profile or fail — never falling back to `~/.kaggle/access_token`, OAuth, or anonymous access.
+
+`kgm accounts quota` runs each profile in its own subprocess, so in-process state can never leak between accounts.
+
+Notes:
+- `kgm auth ...` is disabled inside a managed profile (use `kgm --default-auth auth login` for default OAuth).
+- `kgm config set/unset username|key|token` is blocked inside a profile to prevent accidental credential overwrites.
+- Sharing a private dataset/notebook with collaborators is not exposed by the upstream CLI; do it on the Kaggle website.
+
+---
 
 ## Development
 
@@ -161,18 +178,12 @@ python -m venv .venv && .venv/bin/pip install -e . pytest
 .venv/bin/python -m pytest tests/manager tests/unit
 ```
 
-`tests/manager/` covers profile lifecycle, credential validation, isolation
-and CLI forwarding; `tests/unit/` is the upstream Kaggle CLI suite. Live API
-tests are not run by default (they need real credentials); verify a profile
-against the real API with `kgm --profile <name> quota` or
-`kgm --profile <name> kernels list --mine`.
+`tests/manager/` covers profile lifecycle, credential validation, isolation, UI endpoints, and CLI forwarding; `tests/unit/` is the upstream Kaggle CLI suite.
 
-## Attribution & license
+---
 
-* Official Kaggle CLI 2.2.5 — Apache-2.0, see [LICENSE.txt](LICENSE.txt).
-  Vendored under `src/kaggle/` with two small, marked changes: managed-profile
-  authentication guard and `kgm` entry-point recognition.
-* kaggle-switch 0.2.0 profile-directory design — MIT, see
-  [LICENSE.kaggle-switch](LICENSE.kaggle-switch); the original script is kept
-  for reference in `upstream/kaggle-switch/`.
-* Kaggle Manager CLI profile layer (`src/kgm/`) — Apache-2.0.
+## Attribution & License
+
+- **Official Kaggle CLI 2.2.5** — Apache-2.0, see [LICENSE.txt](LICENSE.txt). Vendored under `src/kaggle/` with marked managed-profile authentication guard and `kgm` entry-point recognition.
+- **kaggle-switch 0.2.0** profile-directory design — MIT, see [LICENSE.kaggle-switch](LICENSE.kaggle-switch); original reference script kept in `upstream/kaggle-switch/`.
+- **Kaggle Manager CLI profile & UI layer (`src/kgm/`)** — Apache-2.0.

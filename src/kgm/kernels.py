@@ -8,7 +8,7 @@ import mimetypes
 import re
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from kgm.cli import ProfileError, configure, load_profile
 
@@ -169,6 +169,20 @@ def get_kernel_detail(profile: str, ref: str) -> dict:
     return _run_worker(["_detail", profile, base], timeout=45)
 
 
+def get_kernel_bundle(
+    profile: str,
+    ref: str,
+    version: int | str | None = None,
+    *,
+    include_detail: bool = True,
+) -> dict:
+    """Fetch detail, status, logs, and output file list in one isolated subprocess."""
+    load_profile(profile)
+    versioned_ref = build_kernel_ref(ref, version)
+    flag = "1" if include_detail else "0"
+    return _run_worker(["_bundle", profile, versioned_ref, flag], timeout=60)
+
+
 def get_kernel_status(profile: str, ref: str, version: int | str | None = None) -> dict:
     """Return normalized worker status for ``ref`` (optionally for a specific version)."""
     cleaned_ref = build_kernel_ref(ref, version)
@@ -315,7 +329,10 @@ def download_kernel_output(
 def _worker_versions(profile: str, base_ref: str) -> dict:
     configure(profile)
     from kaggle.api.kaggle_api_extended import KaggleApi
-    from kagglesdk.kernels.types.kernels_api_service import ApiGetKernelRequest
+    from kagglesdk.kernels.types.kernels_api_service import (
+        ApiGetKernelRequest,
+        ApiListKernelSessionOutputRequest,
+    )
 
     api = KaggleApi()
     api.authenticate()
@@ -464,7 +481,10 @@ def _parse_notebook_cells(source: str) -> list[dict]:
 def _worker_detail(profile: str, base_ref: str) -> dict:
     configure(profile)
     from kaggle.api.kaggle_api_extended import KaggleApi
-    from kagglesdk.kernels.types.kernels_api_service import ApiGetKernelRequest
+    from kagglesdk.kernels.types.kernels_api_service import (
+        ApiGetKernelRequest,
+        ApiListKernelSessionOutputRequest,
+    )
 
     api = KaggleApi()
     api.authenticate()
@@ -508,12 +528,183 @@ def _worker_detail(profile: str, base_ref: str) -> dict:
     }
 
 
+def _parse_logs_payload(raw_stdout: str) -> tuple[list[dict], str]:
+    raw = raw_stdout.strip()
+    entries: list[dict] = []
+    if raw:
+        parsed = None
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, list):
+            for item in parsed:
+                if not isinstance(item, dict):
+                    continue
+                entries.append(
+                    {
+                        "stream": str(item.get("stream_name") or "stdout"),
+                        "time": item.get("time"),
+                        "data": str(item.get("data") or ""),
+                    }
+                )
+        else:
+            for line in raw_stdout.splitlines(keepends=True):
+                entries.append({"stream": "stdout", "time": None, "data": line})
+    return entries, "".join(e["data"] for e in entries)
+
+
+def _worker_bundle(profile: str, versioned_ref: str, include_detail: bool) -> dict:
+    configure(profile)
+    from kaggle.api.kaggle_api_extended import KaggleApi
+    from kagglesdk.kernels.types.kernels_api_service import (
+        ApiGetKernelRequest,
+        ApiListKernelSessionOutputRequest,
+    )
+
+    api = KaggleApi()
+    api.authenticate()
+    base = _base_ref(versioned_ref)
+    owner, slug = base.split("/", 1)
+
+    detail: dict | None = None
+    if include_detail:
+        with api.build_kaggle_client() as client:
+            req = ApiGetKernelRequest()
+            req.user_name = owner
+            req.kernel_slug = slug
+            resp = client.kernels.kernels_api_client.get_kernel(req)
+        meta = resp.metadata
+        blob = resp.blob
+        latest = int(getattr(meta, "current_version_number", 0) or 0)
+        versions = list(range(latest, max(0, latest - 50), -1)) if latest > 0 else []
+        detail = {
+            "title": str(getattr(meta, "title", "") or slug),
+            "latest_version": latest,
+            "versions": versions,
+            "cells": _parse_notebook_cells(str(getattr(blob, "source", "") or "")),
+            "inputs": {
+                "datasets": [str(x) for x in (getattr(meta, "dataset_data_sources", None) or [])],
+                "kernels": [str(x) for x in (getattr(meta, "kernel_data_sources", None) or [])],
+                "competitions": [str(x) for x in (getattr(meta, "competition_data_sources", None) or [])],
+                "models": [str(x) for x in (getattr(meta, "model_data_sources", None) or [])],
+            },
+            "runtime": {
+                "language": str(getattr(meta, "language", "") or getattr(blob, "language", "") or "python"),
+                "kernel_type": str(getattr(meta, "kernel_type", "") or getattr(blob, "kernel_type", "") or "notebook"),
+                "enable_gpu": bool(getattr(meta, "enable_gpu", False)),
+                "enable_tpu": bool(getattr(meta, "enable_tpu", False)),
+                "enable_internet": bool(getattr(meta, "enable_internet", False)),
+                "is_private": bool(getattr(meta, "is_private", False)),
+                "machine_shape": str(getattr(meta, "machine_shape", "") or ""),
+                "docker_image": str(getattr(meta, "docker_image", "") or ""),
+            },
+        }
+
+    status_resp = api.kernels_status(versioned_ref)
+    raw_status = str(getattr(status_resp, "status", "") or status_resp or "")
+    match = _STATUS_RE.search(raw_status)
+    status = match.group(1) if match else (raw_status.split(".")[-1] if "." in raw_status else (raw_status or "UNKNOWN"))
+
+    try:
+        logs_raw = api.kernels_logs(versioned_ref) or ""
+        entries, raw_text = _parse_logs_payload(str(logs_raw))
+    except Exception as exc:  # noqa: BLE001 - still return status/files even if logs are unavailable
+        entries, raw_text = [{"stream": "stderr", "time": None, "data": f"{exc}\n"}], f"{exc}\n"
+
+    files_list: list[dict] = []
+    has_more = False
+    meta_items: list = []
+    meta_has_more = False
+    try:
+        files_resp = api.kernels_list_files(versioned_ref, page_size=100)
+        if files_resp is not None:
+            meta_has_more = bool(getattr(files_resp, "nextPageToken", None))
+            meta_items = list(getattr(files_resp, "files", None) or [])
+    except Exception:  # noqa: BLE001
+        meta_items = []
+
+    try:
+        _, _, ver = api.parse_kernel_string(versioned_ref)
+        session_items: list = []
+        page_token: str | None = None
+        max_pages = 5
+        with api.build_kaggle_client() as client:
+            for _ in range(max_pages):
+                out_req = ApiListKernelSessionOutputRequest()
+                out_req.user_name = owner
+                out_req.kernel_slug = slug
+                if ver:
+                    out_req.version_label = api._kernel_version_label(ver)
+                api._set_paging(out_req, 100, page_token)
+                out_resp = client.kernels.kernels_api_client.list_kernel_session_output(out_req)
+                session_items.extend(getattr(out_resp, "files", None) or [])
+                page_token = getattr(out_resp, "nextPageToken", None) or getattr(out_resp, "next_page_token", None) or None
+                if not page_token:
+                    break
+        has_more = bool(page_token)
+        for idx, item in enumerate(session_items):
+            name = str(getattr(item, "file_name", "") or "")
+            if not name:
+                continue
+            size = None
+            creation_date = ""
+            if idx < len(meta_items):
+                m_item = meta_items[idx]
+                if PurePosixPath(name).name == str(getattr(m_item, "name", "") or ""):
+                    size = getattr(m_item, "totalBytes", None) if hasattr(m_item, "totalBytes") else getattr(m_item, "size", None)
+                    creation_date = str(getattr(m_item, "creationDate", "") or "")
+            kind = _classify_filename(name)
+            files_list.append(
+                {
+                    "name": name,
+                    "size": size,
+                    "creationDate": creation_date,
+                    "kind": kind,
+                    "previewable": kind != "binary",
+                }
+            )
+    except Exception:  # noqa: BLE001
+        files_list = []
+
+    if not files_list and meta_items:
+        has_more = meta_has_more
+        for item in meta_items:
+            name = str(getattr(item, "name", "") or "")
+            if not name:
+                continue
+            kind = _classify_filename(name)
+            files_list.append(
+                {
+                    "name": name,
+                    "size": getattr(item, "totalBytes", None) if hasattr(item, "totalBytes") else getattr(item, "size", None),
+                    "creationDate": str(getattr(item, "creationDate", "") or ""),
+                    "kind": kind,
+                    "previewable": kind != "binary",
+                }
+            )
+
+    return {
+        "profile": profile,
+        "ref": versioned_ref,
+        "status": status,
+        "entries": entries,
+        "raw_text": raw_text,
+        "files": files_list,
+        "has_more": has_more,
+        **({"detail": detail} if detail is not None else {}),
+    }
+
+
 def _main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[0] == "_versions":
         print(json.dumps(_worker_versions(argv[1], argv[2])))
         return 0
     if len(argv) == 3 and argv[0] == "_detail":
         print(json.dumps(_worker_detail(argv[1], argv[2])))
+        return 0
+    if len(argv) == 4 and argv[0] == "_bundle":
+        print(json.dumps(_worker_bundle(argv[1], argv[2], argv[3] == "1")))
         return 0
     if len(argv) == 4 and argv[0] == "_preview":
         print(json.dumps(_worker_preview(argv[1], argv[2], argv[3])))

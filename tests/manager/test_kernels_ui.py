@@ -12,6 +12,7 @@ from kgm.cli import ProfileError, save_profile
 from kgm.kernels import (
     build_kernel_ref,
     download_kernel_output,
+    get_kernel_bundle,
     get_kernel_detail,
     get_kernel_logs,
     get_kernel_status,
@@ -339,3 +340,85 @@ def test_get_kernel_detail_and_ui_endpoint(tmp_path, ui_server, monkeypatch):
         body={"profile": "lab", "ref": "luanthnh/demo"},
     )
     assert st == 200 and api_res["runtime"]["enable_gpu"] is True
+
+    bundle_payload = {
+        "profile": "lab",
+        "ref": "luanthnh/demo",
+        "status": "COMPLETE",
+        "entries": [{"stream": "stdout", "time": 1.0, "data": "ok\n"}],
+        "raw_text": "ok\n",
+        "files": [],
+        "has_more": False,
+        "detail": detail_payload,
+    }
+    monkeypatch.setattr(
+        "kgm.kernels.subprocess.run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(bundle_payload), stderr=""),
+    )
+    b_res = get_kernel_bundle("lab", "luanthnh/demo")
+    assert b_res["status"] == "COMPLETE" and b_res["detail"]["latest_version"] == 2
+
+    monkeypatch.setattr("kgm.ui.get_kernel_bundle", lambda profile, ref, version=None, include_detail=True: bundle_payload)
+    st, api_bundle = _req(
+        base_url,
+        "/api/kernels/bundle",
+        method="POST",
+        token=token,
+        body={"profile": "lab", "ref": "luanthnh/demo", "include_detail": True},
+    )
+    assert st == 200 and api_bundle["raw_text"] == "ok\n"
+
+
+def test_output_folder_tree_paths_and_ui_helpers(tmp_path, monkeypatch, ui_server):
+    _add_lab(tmp_path)
+    base_url, token = ui_server
+    bundle_payload = {
+        "profile": "lab",
+        "ref": "luanthnh/demo",
+        "status": "COMPLETE",
+        "entries": [],
+        "raw_text": "",
+        "files": [
+            {
+                "name": "runs/fold1/metrics.json",
+                "size": 512,
+                "creationDate": "",
+                "kind": "text",
+                "previewable": True,
+            },
+            {
+                "name": "runs/fold1/weights.pt",
+                "size": 10240,
+                "creationDate": "",
+                "kind": "binary",
+                "previewable": False,
+            },
+        ],
+        "has_more": True,
+    }
+    monkeypatch.setattr(
+        "kgm.kernels.subprocess.run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(bundle_payload), stderr=""),
+    )
+    b_res = get_kernel_bundle("lab", "luanthnh/demo", include_detail=False)
+    assert b_res["files"][0]["name"] == "runs/fold1/metrics.json"
+    assert b_res["has_more"] is True
+
+    monkeypatch.setattr("kgm.ui.get_kernel_bundle", lambda profile, ref, version=None, include_detail=True: bundle_payload)
+    st, api_bundle = _req(
+        base_url,
+        "/api/kernels/bundle",
+        method="POST",
+        token=token,
+        body={"profile": "lab", "ref": "luanthnh/demo", "include_detail": False},
+    )
+    assert st == 200
+    assert api_bundle["files"][0]["name"] == "runs/fold1/metrics.json"
+    assert api_bundle["has_more"] is True
+
+    from importlib.resources import files as pkg_files
+
+    html = (pkg_files("kgm") / "ui_assets" / "index.html").read_text(encoding="utf-8")
+    assert "buildOutputTree" in html
+    assert "setAllOutputFolders" in html
+    assert "renderMarkdown" in html
