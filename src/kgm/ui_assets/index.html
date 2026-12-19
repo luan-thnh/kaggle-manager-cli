@@ -519,18 +519,56 @@
       cursor: pointer;
     }
 
+    .codebox-wrap {
+      border: 1px solid #2c2c34;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #111114;
+    }
+    .codebox-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: #17171b;
+      border-bottom: 1px solid #27272e;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .codebox-dots {
+      display: inline-flex;
+      gap: 5px;
+      align-items: center;
+    }
+    .codebox-dots span {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #32323a;
+    }
+    .codebox-dots span:nth-child(1) { background: #ff5f56; opacity: 0.85; }
+    .codebox-dots span:nth-child(2) { background: #ffbd2e; opacity: 0.85; }
+    .codebox-dots span:nth-child(3) { background: #27c93f; opacity: 0.85; }
     pre.codebox {
       margin: 0;
-      padding: 12px;
-      background: #0d0d0e;
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      padding: 14px 16px;
+      background: #111114;
+      border: 0;
+      border-radius: 0;
       font-family: var(--mono);
-      font-size: 12px;
+      font-size: 12.5px;
+      line-height: 1.65;
       overflow-x: auto;
-      white-space: pre-wrap;
-      word-break: break-all;
-      color: #e8eaed;
+      white-space: pre;
+      color: #e6edf3;
+    }
+    .ico {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: -2px;
     }
 
     .toast-wrap {
@@ -835,8 +873,8 @@
     }
     .nb-code-card {
       position: relative;
-      background: #161618;
-      border: 1px solid #303036;
+      background: #111114;
+      border: 1px solid #2c2c34;
       border-radius: 10px;
       overflow: hidden;
     }
@@ -966,9 +1004,12 @@
     .nb-md-card tbody tr:nth-child(even) td {
       background: rgba(255, 255, 255, 0.015);
     }
-    .tok-kw { color: #56d364; font-weight: 600; }
-    .tok-str { color: #e08a5b; }
+    .tok-kw { color: #ff7b72; font-weight: 600; }
+    .tok-fn { color: #d2a8ff; }
+    .tok-str { color: #a5d6ff; }
     .tok-num { color: #79c0ff; }
+    .tok-var { color: #ffa657; }
+    .tok-dec { color: #f9c80e; }
     .tok-com { color: #6e7681; font-style: italic; }
 
     /* Input & Output Sub-views */
@@ -1151,18 +1192,24 @@
       <div class="header-meta">
         <span id="activePill" class="badge accent">Active: (none)</span>
         <span id="storePill" class="store-pill" title="Profile &amp; secrets directory">...</span>
-        <button id="btnCacheModal" class="sm" type="button" title="Inspect &amp; clear local caches">Cache</button>
+        <button id="btnCacheModal" class="sm" type="button" title="Inspect &amp; clear local caches">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+          Cache
+        </button>
       </div>
     </header>
 
     <div class="tabs" role="tablist">
       <button id="tabAccountsBtn" class="tab-btn active" type="button">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         Kaggle Accounts <span id="accountsCount" class="badge">0</span>
       </button>
       <button id="tabNotebooksBtn" class="tab-btn" type="button">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="m10 10 2 2-2 2"/><path d="M14 14h2"/></svg>
         Notebooks <span id="notebooksCount" class="badge">0</span>
       </button>
       <button id="tabSecretsBtn" class="tab-btn" type="button">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg>
         Secret Keys <span id="secretsCount" class="badge">0</span>
       </button>
     </div>
@@ -1171,13 +1218,28 @@
     <section id="tabAccounts">
       <div class="toolbar">
         <div class="btn-row">
-          <button id="btnAddAccount" class="primary" type="button">+ Add Account</button>
-          <button id="btnDoctor" type="button">Run Doctor</button>
-          <button id="btnQuota" type="button">Check All Quotas</button>
-          <button id="btnSessions" type="button">Check Sessions</button>
+          <button id="btnAddAccount" class="primary" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Add Account
+          </button>
+          <button id="btnDoctor" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+            Run Doctor
+          </button>
+          <button id="btnQuota" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>
+            Check All Quotas
+          </button>
+          <button id="btnSessions" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Check Sessions
+          </button>
         </div>
         <div class="btn-row">
-          <button id="btnRefreshAccounts" type="button">Refresh</button>
+          <button id="btnRefreshAccounts" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            Refresh
+          </button>
         </div>
       </div>
 
@@ -1196,12 +1258,24 @@
     <section id="tabSecrets" class="hidden">
       <div class="toolbar">
         <div class="btn-row">
-          <button id="btnAddSecret" class="primary" type="button">+ Add Custom Key</button>
-          <button id="btnCopyDotenv" type="button">Copy .env</button>
-          <button id="btnCopyExports" type="button">Copy shell exports</button>
+          <button id="btnAddSecret" class="primary" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Add Custom Key
+          </button>
+          <button id="btnCopyDotenv" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            Copy .env
+          </button>
+          <button id="btnCopyExports" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            Copy shell exports
+          </button>
         </div>
         <div class="btn-row">
-          <button id="btnRefreshSecrets" type="button">Refresh</button>
+          <button id="btnRefreshSecrets" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            Refresh
+          </button>
         </div>
       </div>
 
@@ -1214,11 +1288,17 @@
       <div class="toolbar">
         <div class="btn-row">
           <select id="nbProfileSelect" class="control" aria-label="Account profile"></select>
-          <button id="btnRefreshNotebooks" class="primary" type="button">Load Notebooks</button>
+          <button id="btnRefreshNotebooks" class="primary" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            Load Notebooks
+          </button>
         </div>
         <div class="btn-row">
           <input id="nbManualRef" class="control" placeholder="owner/notebook-slug" autocomplete="off" />
-          <button id="btnOpenManualLogs" type="button">Inspect</button>
+          <button id="btnOpenManualLogs" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            Inspect
+          </button>
         </div>
       </div>
 
@@ -1241,16 +1321,34 @@
                   <span id="logStatusBadge" class="badge">...</span>
                 </div>
                 <div class="btn-row">
-                  <button id="btnRefreshLogs" class="sm" type="button">Refresh</button>
-                  <button id="btnDownloadLogOutput" class="sm" type="button" title="Save files to ~/kaggle-outputs">Download</button>
+                  <button id="btnRefreshLogs" class="sm" type="button">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                    Refresh
+                  </button>
+                  <button id="btnDownloadLogOutput" class="sm" type="button" title="Save files to ~/kaggle-outputs">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Download
+                  </button>
                   <a id="nbKaggleLink" class="btn-link" href="#" target="_blank" rel="noopener noreferrer">Kaggle ↗</a>
                 </div>
               </div>
               <div class="k-tabs" role="tablist" aria-label="Notebook sections">
-                <button id="btnSubViewNotebook" type="button" class="k-tab active" onclick="setInspectorView('notebook')">Notebook</button>
-                <button id="btnSubViewInput" type="button" class="k-tab" onclick="setInspectorView('input')">Input <span id="inputsCount" class="badge">0</span></button>
-                <button id="btnSubViewOutputs" type="button" class="k-tab" onclick="setInspectorView('outputs')">Output <span id="outputsCount" class="badge">0</span></button>
-                <button id="btnSubViewLogs" type="button" class="k-tab" onclick="setInspectorView('logs')">Logs</button>
+                <button id="btnSubViewNotebook" type="button" class="k-tab active" onclick="setInspectorView('notebook')">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="m10 13-2 2 2 2"/><path d="m14 17 2-2-2-2"/></svg>
+                  Notebook
+                </button>
+                <button id="btnSubViewInput" type="button" class="k-tab" onclick="setInspectorView('input')">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+                  Input <span id="inputsCount" class="badge">0</span>
+                </button>
+                <button id="btnSubViewOutputs" type="button" class="k-tab" onclick="setInspectorView('outputs')">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                  Output <span id="outputsCount" class="badge">0</span>
+                </button>
+                <button id="btnSubViewLogs" type="button" class="k-tab" onclick="setInspectorView('logs')">
+                  <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                  Logs
+                </button>
               </div>
             </div>
             <div class="panel-body">
@@ -1396,11 +1494,20 @@
         <button class="sm" type="button" onclick="closeModal('envModal')">✕</button>
       </div>
       <div class="modal-body">
-        <pre id="envCode" class="codebox"></pre>
+        <div class="codebox-wrap">
+          <div class="codebox-head">
+            <span class="codebox-dots"><span></span><span></span><span></span></span>
+            <span>bash · exports</span>
+          </div>
+          <pre id="envCode" class="codebox"></pre>
+        </div>
       </div>
       <div class="modal-foot">
         <button type="button" onclick="closeModal('envModal')">Close</button>
-        <button type="button" class="primary" onclick="copyEnvCode()">Copy</button>
+        <button type="button" class="primary" onclick="copyEnvCode()">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          Copy
+        </button>
       </div>
     </div>
   </div>
@@ -1622,6 +1729,24 @@
       setInspectorView('logs');
     }
 
+    const ICONS = {
+      check: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+      gauge: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>',
+      terminal: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+      edit: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
+      trash: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+      copy: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+      eye: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+      eyeOff: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>',
+      refresh: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>',
+      activity: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>',
+    };
+
+    function setBtnLabel(btn, iconKey, label) {
+      if (!btn) return;
+      btn.innerHTML = `${ICONS[iconKey] || ''} ${esc(label)}`;
+    }
+
     function renderQuotaStrip(name) {
       const q = state.quotas[name];
       if (!q) return '';
@@ -1687,11 +1812,11 @@
                 ${err}
               </div>
               <div class="btn-row">
-                ${p.active || p.type === 'invalid' ? '' : `<button class="sm primary" type="button" onclick="useProfile('${esc(p.name)}')">Use</button>`}
-                ${p.type === 'invalid' ? '' : `<button class="sm" type="button" ${qLoading ? 'disabled' : ''} onclick="checkSingleQuota('${esc(p.name)}')">${qLoading ? '...' : 'Quota'}</button>`}
-                ${p.type === 'invalid' ? '' : `<button class="sm" type="button" onclick="showEnv('${esc(p.name)}')">Env</button>`}
-                <button class="sm" type="button" onclick="openAccountModal('${esc(p.name)}')">Update</button>
-                <button class="sm danger" type="button" onclick="deleteProfile('${esc(p.name)}')">Delete</button>
+                ${p.active || p.type === 'invalid' ? '' : `<button class="sm primary" type="button" onclick="useProfile('${esc(p.name)}')">${ICONS.check} Use</button>`}
+                ${p.type === 'invalid' ? '' : `<button class="sm" type="button" ${qLoading ? 'disabled' : ''} onclick="checkSingleQuota('${esc(p.name)}')">${ICONS.gauge} ${qLoading ? '...' : 'Quota'}</button>`}
+                ${p.type === 'invalid' ? '' : `<button class="sm" type="button" onclick="showEnv('${esc(p.name)}')">${ICONS.terminal} Env</button>`}
+                <button class="sm" type="button" onclick="openAccountModal('${esc(p.name)}')">${ICONS.edit} Update</button>
+                <button class="sm danger" type="button" onclick="deleteProfile('${esc(p.name)}')">${ICONS.trash} Delete</button>
               </div>
             </div>
             ${renderQuotaStrip(p.name)}
@@ -1778,7 +1903,9 @@
       try {
         const data = await api(`/api/profiles/${encodeURIComponent(name)}/env`);
         document.getElementById('envModalTitle').textContent = `Shell Environment — ${data.name}`;
-        document.getElementById('envCode').textContent = data.shell;
+        const codeEl = document.getElementById('envCode');
+        codeEl.dataset.raw = data.shell || '';
+        codeEl.innerHTML = highlightShell(data.shell || '');
         openModal('envModal');
       } catch (err) {
         toast(err.message, 'err');
@@ -1786,7 +1913,8 @@
     }
 
     async function copyEnvCode() {
-      const text = document.getElementById('envCode').textContent;
+      const codeEl = document.getElementById('envCode');
+      const text = codeEl.dataset.raw || codeEl.textContent;
       await navigator.clipboard.writeText(text);
       toast('Copied shell exports');
     }
@@ -1853,14 +1981,14 @@
         toast(err.message, 'err');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Check All Quotas';
+        setBtnLabel(btn, 'gauge', 'Check All Quotas');
       }
     });
 
     document.getElementById('btnSessions').addEventListener('click', async () => {
       const btn = document.getElementById('btnSessions');
       btn.disabled = true;
-      btn.textContent = 'Scanning...';
+      setBtnLabel(btn, 'activity', 'Scanning...');
       for (const p of state.profiles) {
         state.sessions[p.name] = { loading: true };
       }
@@ -1884,7 +2012,7 @@
         toast(err.message, 'err');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Check Sessions';
+        setBtnLabel(btn, 'activity', 'Check Sessions');
       }
     });
 
@@ -1935,10 +2063,10 @@
               <td class="mono" style="font-size:11px;color:var(--muted)">${esc((s.updated_at || '').replace('T', ' ').slice(0, 16) || '-')}</td>
               <td style="text-align:right">
                 <div class="btn-row" style="justify-content:flex-end">
-                  <button class="sm" type="button" onclick="copySecret('${esc(s.key)}')">Copy</button>
-                  <button class="sm" type="button" onclick="toggleReveal('${esc(s.key)}')">${rev ? 'Hide' : 'Reveal'}</button>
-                  <button class="sm" type="button" onclick="openSecretModal('${esc(s.key)}', '${esc(s.label)}', '')">Edit</button>
-                  <button class="sm danger" type="button" onclick="deleteSecret('${esc(s.key)}')">Delete</button>
+                  <button class="sm" type="button" onclick="copySecret('${esc(s.key)}')">${ICONS.copy} Copy</button>
+                  <button class="sm" type="button" onclick="toggleReveal('${esc(s.key)}')">${rev ? ICONS.eyeOff : ICONS.eye} ${rev ? 'Hide' : 'Reveal'}</button>
+                  <button class="sm" type="button" onclick="openSecretModal('${esc(s.key)}', '${esc(s.label)}', '')">${ICONS.edit} Edit</button>
+                  <button class="sm danger" type="button" onclick="deleteSecret('${esc(s.key)}')">${ICONS.trash} Delete</button>
                 </div>
               </td>
             </tr>`;
@@ -2106,7 +2234,7 @@
         renderKernels();
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Load Notebooks';
+        setBtnLabel(btn, 'refresh', 'Load Notebooks');
       }
     }
 
@@ -2233,10 +2361,17 @@
       'print', 'len', 'range', 'open', 'sum', 'int', 'float', 'str', 'list', 'dict', 'set'
     ]);
 
+    const _PY_BUILTINS = new Set([
+      'print', 'len', 'range', 'open', 'sum', 'dict', 'list', 'set', 'tuple',
+      'str', 'int', 'float', 'bool', 'enumerate', 'zip', 'sorted', 'min', 'max',
+      'abs', 'isinstance', 'type', 'any', 'all', 'map', 'filter', 'Path',
+    ]);
+
     function highlightPython(code) {
-      const tokenRe = /(#[^\n]*|f?(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b\d[\d_]*(?:\.\d[\d_]*)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+      const tokenRe = /(#[^\n]*|@[A-Za-z_][A-Za-z0-9_.]*|[frbFRB]{0,2}(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b\d[\d_]*(?:\.\d[\d_]*)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
       let out = '';
       let last = 0;
+      let prevKw = '';
       const text = String(code ?? '');
       for (const m of text.matchAll(tokenRe)) {
         if (m.index > last) {
@@ -2245,14 +2380,81 @@
         const tok = m[0];
         if (tok.startsWith('#')) {
           out += `<span class="tok-com">${esc(tok)}</span>`;
-        } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('f"') || tok.startsWith("f'")) {
+        } else if (tok.startsWith('@')) {
+          out += `<span class="tok-dec">${esc(tok)}</span>`;
+        } else if (tok.endsWith('"') || tok.endsWith("'")) {
           out += `<span class="tok-str">${esc(tok)}</span>`;
         } else if (/^\d/.test(tok)) {
           out += `<span class="tok-num">${esc(tok)}</span>`;
         } else if (_PY_KEYWORDS.has(tok)) {
           out += `<span class="tok-kw">${esc(tok)}</span>`;
+          prevKw = (tok === 'def' || tok === 'class') ? tok : '';
+          last = m.index + tok.length;
+          continue;
+        } else if (prevKw || _PY_BUILTINS.has(tok)) {
+          out += `<span class="tok-fn">${esc(tok)}</span>`;
         } else {
           out += esc(tok);
+        }
+        prevKw = '';
+        last = m.index + tok.length;
+      }
+      if (last < text.length) out += esc(text.slice(last));
+      return out;
+    }
+
+    const _SH_KEYWORDS = new Set([
+      'unset', 'export', 'read', 'eval', 'echo', 'if', 'then', 'else', 'fi', 'for', 'do', 'done', 'local',
+    ]);
+
+    function highlightShell(code) {
+      const tokenRe = /(#[^\n]*|"(?:\\.|[^"\\])*"|'[^']*'|\$[A-Za-z_][A-Za-z0-9_]*|\$\{[^}]+\}|&&|\|\||[<>]=?|\s-[A-Za-z0-9-]+|\b[A-Z][A-Z0-9_]{2,}\b|\b[a-z_][a-z0-9_-]*\b|\/[^\s"'<>|&;]+)/g;
+      let out = '';
+      let last = 0;
+      const text = String(code ?? '');
+      for (const m of text.matchAll(tokenRe)) {
+        if (m.index > last) out += esc(text.slice(last, m.index));
+        const tok = m[0];
+        if (tok.startsWith('#')) {
+          out += `<span class="tok-com">${esc(tok)}</span>`;
+        } else if (tok.startsWith('"') || tok.startsWith("'")) {
+          out += `<span class="tok-str">${esc(tok)}</span>`;
+        } else if (tok.startsWith('$') || /^[A-Z][A-Z0-9_]{2,}$/.test(tok)) {
+          out += `<span class="tok-var">${esc(tok)}</span>`;
+        } else if (/^\s-/.test(tok)) {
+          out += `<span class="tok-fn">${esc(tok)}</span>`;
+        } else if (tok === '&&' || tok === '||' || tok === '<' || tok === '>' || tok === '<=' || tok === '>=') {
+          out += `<span class="tok-dec">${esc(tok)}</span>`;
+        } else if (tok.startsWith('/')) {
+          out += `<span class="tok-str">${esc(tok)}</span>`;
+        } else if (_SH_KEYWORDS.has(tok)) {
+          out += `<span class="tok-kw">${esc(tok)}</span>`;
+        } else {
+          out += esc(tok);
+        }
+        last = m.index + tok.length;
+      }
+      if (last < text.length) out += esc(text.slice(last));
+      return out;
+    }
+
+    function highlightJson(code) {
+      const tokenRe = /("(?:\\.|[^"\\])*"\s*:|"(?:\\.|[^"\\])*"|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+      let out = '';
+      let last = 0;
+      const text = String(code ?? '');
+      for (const m of text.matchAll(tokenRe)) {
+        if (m.index > last) out += esc(text.slice(last, m.index));
+        const tok = m[0];
+        if (tok.endsWith(':')) {
+          const colonIdx = tok.lastIndexOf(':');
+          out += `<span class="tok-var">${esc(tok.slice(0, colonIdx))}</span>${esc(tok.slice(colonIdx))}`;
+        } else if (tok.startsWith('"')) {
+          out += `<span class="tok-str">${esc(tok)}</span>`;
+        } else if (tok === 'true' || tok === 'false' || tok === 'null') {
+          out += `<span class="tok-kw">${esc(tok)}</span>`;
+        } else {
+          out += `<span class="tok-num">${esc(tok)}</span>`;
         }
         last = m.index + tok.length;
       }
@@ -2646,15 +2848,19 @@
       }
       if (p.kind === 'text') {
         const truncBadge = p.truncated ? '<span class="badge warn">Truncated to first 150 KB</span>' : '';
+        const lower = String(p.filename || '').toLowerCase();
+        const highlighted = lower.endsWith('.json')
+          ? highlightJson(p.content)
+          : (lower.endsWith('.py') ? highlightPython(p.content) : ((lower.endsWith('.sh') || lower.endsWith('.bash')) ? highlightShell(p.content) : esc(p.content)));
         box.innerHTML = `
           <div class="preview-head">
             <div class="btn-row"><span>${esc(p.filename)}</span>${truncBadge}</div>
             <div class="btn-row">
-              <button class="sm" type="button" onclick="copyPreviewText()">Copy</button>
+              <button class="sm" type="button" onclick="copyPreviewText()">${ICONS.copy} Copy</button>
               <button class="sm" type="button" onclick="closeOutputPreview()">Close</button>
             </div>
           </div>
-          <pre class="preview-text">${esc(p.content)}</pre>`;
+          <pre class="preview-text">${highlighted}</pre>`;
         return;
       }
       box.innerHTML = `
@@ -2732,7 +2938,7 @@
       } finally {
         if (reqId === state.logViewer._reqSeq) {
           refreshBtn.disabled = false;
-          refreshBtn.textContent = 'Refresh';
+          setBtnLabel(refreshBtn, 'refresh', 'Refresh');
         }
       }
     }
@@ -2813,7 +3019,7 @@
       } finally {
         if (reqId === state.logViewer._reqSeq) {
           refreshBtn.disabled = false;
-          refreshBtn.textContent = 'Refresh';
+          setBtnLabel(refreshBtn, 'refresh', 'Refresh');
         }
       }
     }
