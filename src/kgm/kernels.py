@@ -14,6 +14,7 @@ from kgm.cli import ProfileError, configure, load_profile
 
 KERNEL_REF_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+(?:/[1-9][0-9]*)?$")
 _STATUS_RE = re.compile(r"KernelWorkerStatus\.([A-Z_]+)")
+_ACTIVE_STATUSES = {"RUNNING", "QUEUED", "CANCEL_REQUESTED"}
 
 _IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
 _TEXT_EXTS = {
@@ -181,6 +182,50 @@ def get_kernel_bundle(
     versioned_ref = build_kernel_ref(ref, version)
     flag = "1" if include_detail else "0"
     return _run_worker(["_bundle", profile, versioned_ref, flag], timeout=60)
+
+
+def list_profile_sessions(profile: str, limit: int = 8) -> dict:
+    """Scan recent notebooks of ``profile`` in an isolated subprocess and report running sessions."""
+    load_profile(profile)
+    bounded = max(1, min(20, int(limit)))
+    return _run_worker(["_sessions", profile, str(bounded)], timeout=60)
+
+
+def list_all_sessions(profiles: list[str] | None = None, limit: int = 8) -> dict:
+    """Scan recent notebooks across selected (or all) profiles in parallel for active sessions."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from kgm.cli import list_profiles
+
+    selected = profiles if profiles is not None else [p["name"] for p in list_profiles()]
+    bounded = max(1, min(20, int(limit)))
+
+    def _scan_one(name: str) -> dict:
+        try:
+            return list_profile_sessions(name, limit=bounded)
+        except ProfileError as exc:
+            return {
+                "profile": name,
+                "checked": 0,
+                "active": [],
+                "recent": [],
+                "error": str(exc),
+            }
+
+    per_profile: list[dict] = []
+    if selected:
+        with ThreadPoolExecutor(max_workers=min(4, len(selected))) as pool:
+            per_profile = list(pool.map(_scan_one, selected))
+
+    flat_active: list[dict] = []
+    for entry in per_profile:
+        flat_active.extend(entry.get("active") or [])
+
+    return {
+        "profiles": per_profile,
+        "active_sessions": flat_active,
+        "total_active": len(flat_active),
+    }
 
 
 def get_kernel_status(profile: str, ref: str, version: int | str | None = None) -> dict:
@@ -696,6 +741,58 @@ def _worker_bundle(profile: str, versioned_ref: str, include_detail: bool) -> di
     }
 
 
+def _worker_sessions(profile: str, limit: int = 8) -> dict:
+    from concurrent.futures import ThreadPoolExecutor
+
+    configure(profile)
+    from kaggle.api.kaggle_api_extended import KaggleApi
+
+    api = KaggleApi()
+    api.authenticate()
+    kernels = list(api.kernels_list(mine=True, sort_by="dateRun", page_size=max(1, min(20, int(limit)))) or [])
+
+    def _check_one(k: object) -> dict:
+        ref = str(getattr(k, "ref", "") or "")
+        title = str(getattr(k, "title", "") or ref)
+        last_run = str(getattr(k, "last_run_time", "") or getattr(k, "lastRunTime", "") or "")
+        status = "UNKNOWN"
+        failure_msg = ""
+        if ref:
+            try:
+                st_resp = api.kernels_status(ref)
+                raw_status = str(getattr(st_resp, "status", "") or st_resp or "")
+                m = _STATUS_RE.search(raw_status)
+                status = (
+                    m.group(1)
+                    if m
+                    else (raw_status.split(".")[-1] if "." in raw_status else (raw_status or "UNKNOWN"))
+                )
+                failure_msg = str(getattr(st_resp, "failure_message", "") or getattr(st_resp, "failureMessage", "") or "")
+            except Exception:  # noqa: BLE001 - draft or inaccessible kernels return 404
+                status = "UNKNOWN"
+        return {
+            "profile": profile,
+            "ref": ref,
+            "title": title,
+            "status": status,
+            "lastRunTime": last_run,
+            "active": status in _ACTIVE_STATUSES,
+            **({"failureMessage": failure_msg} if failure_msg else {}),
+        }
+
+    rows: list[dict] = []
+    if kernels:
+        with ThreadPoolExecutor(max_workers=min(4, len(kernels))) as pool:
+            rows = list(pool.map(_check_one, kernels))
+
+    return {
+        "profile": profile,
+        "checked": len(rows),
+        "active": [r for r in rows if r["active"]],
+        "recent": rows,
+    }
+
+
 def _main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[0] == "_versions":
         print(json.dumps(_worker_versions(argv[1], argv[2])))
@@ -708,6 +805,9 @@ def _main(argv: list[str]) -> int:
         return 0
     if len(argv) == 4 and argv[0] == "_preview":
         print(json.dumps(_worker_preview(argv[1], argv[2], argv[3])))
+        return 0
+    if len(argv) == 3 and argv[0] == "_sessions":
+        print(json.dumps(_worker_sessions(argv[1], int(argv[2]))))
         return 0
     print("Invalid kgm.kernels invocation", file=sys.stderr)
     return 2

@@ -558,6 +558,31 @@ def check_quotas(names: list[str] | None = None) -> tuple[list[dict], int]:
     return entries, failures
 
 
+def _sessions(names: list[str], limit: int = 8, show_all: bool = False) -> int:
+    from kgm.kernels import list_all_sessions
+
+    bounded = max(1, min(20, int(limit)))
+    res = list_all_sessions(names or None, limit=bounded)
+    per_profile = res.get("profiles") or []
+    rows: list[dict] = []
+    errors = 0
+    total_checked = 0
+    for entry in per_profile:
+        total_checked += int(entry.get("checked") or 0)
+        if entry.get("error"):
+            errors += 1
+            print(f"{entry['profile']}: {entry['error']}", file=sys.stderr)
+        rows.extend(entry.get("recent" if show_all else "active") or [])
+
+    if rows:
+        print(f"{'PROFILE':<16} {'STATUS':<14} {'NOTEBOOK':<38} {'LAST RUN'}")
+        for r in rows:
+            print(f"{r['profile']:<16} {r['status']:<14} {r['ref']:<38} {r.get('lastRunTime') or '-'}")
+    elif not errors:
+        print(f"No active sessions across {len(per_profile)} profile(s) (checked {total_checked} recent notebooks).")
+    return 1 if errors else 0
+
+
 def _outputs_dir() -> Path:
     return (Path.home() / "kaggle-outputs").resolve()
 
@@ -742,6 +767,13 @@ def accounts(argv: list[str]) -> int:
     quota = sub.add_parser("quota", help="GPU/TPU quota per profile (live API call per profile)")
     quota.add_argument("names", nargs="*", help="profiles to check (default: all)")
 
+    sessions = sub.add_parser(
+        "sessions", help="show currently running/queued notebook sessions per profile"
+    )
+    sessions.add_argument("names", nargs="*", help="profiles to check (default: all)")
+    sessions.add_argument("--limit", type=int, default=8, help="recent notebooks checked per profile (default: 8)")
+    sessions.add_argument("--all", action="store_true", help="also show recent non-running sessions")
+
     env_parser = sub.add_parser(
         "env", help="print shell exports pointing the plain kaggle CLI at a profile (no secret printed)"
     )
@@ -802,6 +834,8 @@ def accounts(argv: list[str]) -> int:
         return _doctor(args.names)
     if args.action == "quota":
         return _quota(args.names)
+    if args.action == "sessions":
+        return _sessions(args.names, limit=args.limit, show_all=args.all)
     if args.action == "env":
         print(format_env_exports(args.name))
         return 0
@@ -816,7 +850,7 @@ def accounts(argv: list[str]) -> int:
 _MANAGER_HELP = f"""Kaggle Manager CLI (kgm) {__version__} -- profile-aware Kaggle CLI
 
 Usage:
-  kgm accounts <add|list|current|use|remove|doctor|quota|env> ...
+  kgm accounts <add|list|current|use|remove|doctor|quota|sessions|env> ...
   kgm secrets <list|set|remove|env> ...
   kgm ui [--host 127.0.0.1] [--port 8791] [--no-browser]
   kgm [--profile NAME] <kaggle command> [options]

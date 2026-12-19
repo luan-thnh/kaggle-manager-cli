@@ -422,3 +422,66 @@ def test_output_folder_tree_paths_and_ui_helpers(tmp_path, monkeypatch, ui_serve
     assert "buildOutputTree" in html
     assert "setAllOutputFolders" in html
     assert "renderMarkdown" in html
+
+
+def test_active_sessions_scanner_and_api_endpoint(tmp_path, monkeypatch, ui_server):
+    from kgm.kernels import list_all_sessions, list_profile_sessions
+
+    _add_lab(tmp_path)
+    base_url, token = ui_server
+
+    worker_payload = {
+        "profile": "lab",
+        "checked": 2,
+        "active": [
+            {
+                "profile": "lab",
+                "ref": "luanthnh/train-unet",
+                "title": "train-unet",
+                "status": "RUNNING",
+                "lastRunTime": "2026-12-19 01:00 UTC",
+                "active": True,
+            }
+        ],
+        "recent": [
+            {
+                "profile": "lab",
+                "ref": "luanthnh/train-unet",
+                "title": "train-unet",
+                "status": "RUNNING",
+                "lastRunTime": "2026-12-19 01:00 UTC",
+                "active": True,
+            },
+            {
+                "profile": "lab",
+                "ref": "luanthnh/done-nb",
+                "title": "done-nb",
+                "status": "COMPLETE",
+                "lastRunTime": "2026-12-18 09:00 UTC",
+                "active": False,
+            },
+        ],
+    }
+    monkeypatch.setattr(
+        "kgm.kernels.subprocess.run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(worker_payload), stderr=""),
+    )
+
+    one = list_profile_sessions("lab", limit=5)
+    assert one["checked"] == 2 and one["active"][0]["status"] == "RUNNING"
+
+    all_res = list_all_sessions(["lab"], limit=5)
+    assert all_res["total_active"] == 1
+    assert all_res["active_sessions"][0]["ref"] == "luanthnh/train-unet"
+
+    monkeypatch.setattr("kgm.ui.list_all_sessions", lambda profiles=None, limit=8: all_res)
+    st, api_res = _req(base_url, "/api/sessions", token=token)
+    assert st == 200
+    assert api_res["total_active"] == 1
+    assert api_res["active_sessions"][0]["ref"] == "luanthnh/train-unet"
+
+    from importlib.resources import files as pkg_files
+
+    html = (pkg_files("kgm") / "ui_assets" / "index.html").read_text(encoding="utf-8")
+    assert "btnSessions" in html
+    assert "openSessionLogs" in html

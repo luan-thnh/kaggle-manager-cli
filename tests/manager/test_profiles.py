@@ -619,3 +619,43 @@ def test_cache_stats_and_clear_preserves_credentials(tmp_path, capsys, monkeypat
     # Credentials must remain untouched
     assert (profile_path("lab") / "access_token").is_file()
     assert load_profile("lab")["type"] == "token"
+
+
+def test_accounts_sessions_cli(tmp_path, capsys, monkeypatch):
+    add_token(tmp_path, name="lab")
+    monkeypatch.setattr(
+        "kgm.kernels.list_all_sessions",
+        lambda names=None, limit=8: {
+            "profiles": [
+                {
+                    "profile": "lab",
+                    "checked": 2,
+                    "active": [
+                        {
+                            "profile": "lab",
+                            "ref": "luanthnh/live-run",
+                            "title": "live-run",
+                            "status": "RUNNING",
+                            "lastRunTime": "2026-12-19 01:00 UTC",
+                            "active": True,
+                        }
+                    ],
+                    "recent": [
+                        {
+                            "profile": "lab",
+                            "ref": "luanthnh/live-run",
+                            "title": "live-run",
+                            "status": "RUNNING",
+                            "lastRunTime": "2026-12-19 01:00 UTC",
+                            "active": True,
+                        }
+                    ],
+                }
+            ],
+            "active_sessions": [],
+            "total_active": 1,
+        },
+    )
+    assert accounts(["sessions"]) == 0
+    out = capsys.readouterr().out
+    assert "lab" in out and "RUNNING" in out and "luanthnh/live-run" in out

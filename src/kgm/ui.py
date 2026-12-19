@@ -22,6 +22,7 @@ from kgm.kernels import (
     get_kernel_logs,
     get_kernel_status,
     get_kernel_versions,
+    list_all_sessions,
     list_kernel_output_files,
     list_profile_kernels,
     preview_kernel_output_file,
@@ -221,6 +222,18 @@ def _make_handler(session_token: str) -> type[BaseHTTPRequestHandler]:
                 if method == "POST" and path == "/api/profiles/quota":
                     entries, failures = check_quotas()
                     self._send_json(HTTPStatus.OK, {"entries": entries, "failures": failures})
+                    return
+
+                if method == "GET" and path == "/api/sessions":
+                    qs = parse_qs(urlparse(self.path).query)
+                    prof = str((qs.get("profile") or [""])[0]).strip()
+                    limit_raw = str((qs.get("limit") or ["8"])[0]).strip()
+                    try:
+                        limit_val = max(1, min(20, int(limit_raw)))
+                    except ValueError:
+                        limit_val = 8
+                    res = list_all_sessions([prof] if prof else None, limit=limit_val)
+                    self._send_json(HTTPStatus.OK, res)
                     return
 
                 if path.startswith("/api/profiles/"):

@@ -306,6 +306,55 @@
       height: 100%;
       border-radius: 999px;
       background: var(--accent);
+    }
+    .session-strip {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .session-chip {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(86, 211, 100, 0.08);
+      border: 1px solid rgba(86, 211, 100, 0.35);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .session-chip:hover {
+      background: rgba(86, 211, 100, 0.16);
+      border-color: rgba(86, 211, 100, 0.6);
+    }
+    .session-chip.queued {
+      background: rgba(249, 200, 14, 0.08);
+      border-color: rgba(249, 200, 14, 0.35);
+    }
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #56d364;
+      box-shadow: 0 0 8px rgba(86, 211, 100, 0.7);
+      flex-shrink: 0;
+    }
+    .session-chip.queued .pulse-dot {
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(249, 200, 14, 0.7);
+    }
+    .session-idle {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
       transition: width 0.25s ease;
     }
     .quota-bar-fill.low { background: var(--warn); }
@@ -1125,6 +1174,7 @@
           <button id="btnAddAccount" class="primary" type="button">+ Add Account</button>
           <button id="btnDoctor" type="button">Run Doctor</button>
           <button id="btnQuota" type="button">Check All Quotas</button>
+          <button id="btnSessions" type="button">Check Sessions</button>
         </div>
         <div class="btn-row">
           <button id="btnRefreshAccounts" type="button">Refresh</button>
@@ -1404,6 +1454,7 @@
       secrets: [],
       presets: [],
       quotas: {},
+      sessions: {},
       kernels: [],
       kernelStatuses: {},
       nbProfile: null,
@@ -1538,6 +1589,39 @@
       return Number.isFinite(n) ? n : null;
     }
 
+    function renderSessionStrip(name) {
+      const s = state.sessions[name];
+      if (!s) return '';
+      if (s.loading) {
+        return '<div class="session-strip"><span class="session-idle">Scanning recent notebooks for running sessions...</span></div>';
+      }
+      if (s.error) {
+        return `<div class="session-strip"><span class="account-error">${esc(s.error)}</span></div>`;
+      }
+      const active = s.active || [];
+      if (!active.length) {
+        return `<div class="session-strip"><span class="session-idle">Idle · 0 running (checked ${Number(s.checked || 0)} recent)</span></div>`;
+      }
+      return '<div class="session-strip">' + active.map(item => {
+        const cls = item.status === 'QUEUED' ? 'queued' : '';
+        return `<button class="session-chip ${cls}" type="button" onclick="openSessionLogs('${esc(name)}', '${esc(item.ref)}')" title="Open live logs">
+          <span class="pulse-dot"></span>
+          <span class="mono" style="font-weight:600">${esc(item.ref)}</span>
+          <span class="badge ${item.status === 'QUEUED' ? 'warn' : 'ok'}">${esc(item.status)}</span>
+          <span style="color:var(--muted);font-size:11px">View Logs →</span>
+        </button>`;
+      }).join('') + '</div>';
+    }
+
+    async function openSessionLogs(profile, ref) {
+      setTab('notebooks');
+      state.nbProfile = profile;
+      const sel = document.getElementById('nbProfileSelect');
+      if (sel) sel.value = profile;
+      await openKernelLogs(ref, profile);
+      setInspectorView('logs');
+    }
+
     function renderQuotaStrip(name) {
       const q = state.quotas[name];
       if (!q) return '';
@@ -1611,6 +1695,7 @@
               </div>
             </div>
             ${renderQuotaStrip(p.name)}
+            ${renderSessionStrip(p.name)}
           </div>`;
       }).join('');
     }
@@ -1769,6 +1854,37 @@
       } finally {
         btn.disabled = false;
         btn.textContent = 'Check All Quotas';
+      }
+    });
+
+    document.getElementById('btnSessions').addEventListener('click', async () => {
+      const btn = document.getElementById('btnSessions');
+      btn.disabled = true;
+      btn.textContent = 'Scanning...';
+      for (const p of state.profiles) {
+        state.sessions[p.name] = { loading: true };
+      }
+      renderProfiles();
+      try {
+        const data = await api('/api/sessions');
+        for (const p of state.profiles) {
+          state.sessions[p.name] = { checked: 0, active: [] };
+        }
+        for (const entry of (data.profiles || [])) {
+          state.sessions[entry.profile] = entry;
+        }
+        renderProfiles();
+        const total = Number(data.total_active || 0);
+        toast(total ? `${total} active session(s) running` : 'All accounts idle (0 running)');
+      } catch (err) {
+        for (const p of state.profiles) {
+          delete state.sessions[p.name];
+        }
+        renderProfiles();
+        toast(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Check Sessions';
       }
     });
 
