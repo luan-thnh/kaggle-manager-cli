@@ -53,7 +53,7 @@
   <!-- Feature Pills -->
   <g transform="translate(180, 148)" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="600">
     <rect x="0" y="0" width="74" height="26" rx="13" fill="#252528" stroke="#323236"/>
-    <text x="37" y="17" text-anchor="middle" fill="#34A853">v1.1.0</text>
+    <text x="37" y="17" text-anchor="middle" fill="#34A853">v1.2.0</text>
 
     <rect x="84" y="0" width="138" height="26" rx="13" fill="#252528" stroke="#323236"/>
     <text x="153" y="17" text-anchor="middle" fill="#F1F3F4">Kaggle CLI 2.2.5</text>
