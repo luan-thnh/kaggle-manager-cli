@@ -15,6 +15,11 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from kgm import __version__
+from kgm.datasets import (
+    get_dataset_collaborators,
+    list_profile_datasets,
+    update_dataset_collaborator,
+)
 from kgm.kernels import (
     download_kernel_output,
     get_kernel_bundle,
@@ -288,6 +293,46 @@ def _make_handler(session_token: str) -> type[BaseHTTPRequestHandler]:
                         remove_secret(parts[0])
                         self._send_json(HTTPStatus.OK, {"removed": parts[0]})
                         return
+
+                if method == "GET" and path == "/api/datasets":
+                    qs = parse_qs(urlparse(self.path).query)
+                    profile = str((qs.get("profile") or [current() or ""])[0]).strip()
+                    if not profile:
+                        raise ProfileError("Missing profile")
+                    page_raw = str((qs.get("page_size") or ["20"])[0]).strip()
+                    try:
+                        page_size = max(1, min(100, int(page_raw)))
+                    except ValueError:
+                        page_size = 20
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {"profile": profile, "datasets": list_profile_datasets(profile, page_size=page_size)},
+                    )
+                    return
+
+                if method == "POST" and path == "/api/datasets/collaborators":
+                    body = self._read_json_body()
+                    profile = str(body.get("profile") or current() or "").strip()
+                    ref = str(body.get("ref") or "").strip()
+                    if not profile:
+                        raise ProfileError("Missing profile")
+                    self._send_json(HTTPStatus.OK, get_dataset_collaborators(profile, ref))
+                    return
+
+                if method == "POST" and path == "/api/datasets/share":
+                    body = self._read_json_body()
+                    profile = str(body.get("profile") or current() or "").strip()
+                    ref = str(body.get("ref") or "").strip()
+                    action = str(body.get("action") or "").strip()
+                    username = str(body.get("username") or "").strip()
+                    role = str(body.get("role") or "reader").strip()
+                    if not profile:
+                        raise ProfileError("Missing profile")
+                    self._send_json(
+                        HTTPStatus.OK,
+                        update_dataset_collaborator(profile, ref, action, username, role=role),
+                    )
+                    return
 
                 if method == "GET" and path == "/api/kernels":
                     qs = parse_qs(urlparse(self.path).query)

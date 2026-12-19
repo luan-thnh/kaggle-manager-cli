@@ -1234,6 +1234,10 @@
             <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
             Check Sessions
           </button>
+          <button id="btnShareDataset" type="button">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            Share Dataset
+          </button>
         </div>
         <div class="btn-row">
           <button id="btnRefreshAccounts" type="button">
@@ -1530,6 +1534,47 @@
         <button type="button" onclick="closeModal('cacheModal')">Close</button>
         <button id="btnClearTokenCache" type="button" onclick="runClearCache(true, false)">Clear Token Cache</button>
         <button id="btnClearOutputs" type="button" class="danger" onclick="runClearCache(false, true)">Clear Outputs</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SHARE DATASET -->
+  <div id="shareModal" class="backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true" style="max-width:560px">
+      <div class="modal-head">
+        <h2>Share Dataset Collaborators</h2>
+        <button class="sm" type="button" onclick="closeModal('shareModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="btn-row">
+          <select id="shareProfileSelect" class="control" aria-label="Owner profile" style="min-width:130px"></select>
+          <select id="shareDatasetSelect" class="control" aria-label="My datasets" style="flex:1;min-width:180px">
+            <option value="">Select dataset...</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <input id="shareDatasetRef" class="control" placeholder="owner/dataset-slug" autocomplete="off" style="flex:1" />
+          <button id="btnLoadShareCollab" type="button" onclick="loadDatasetCollaborators()">Load</button>
+        </div>
+
+        <div id="shareDatasetMeta" style="font-size:12px;color:var(--muted)"></div>
+        <div id="shareCollabList" class="stack"></div>
+
+        <form id="shareForm" class="btn-row" style="padding-top:10px;border-top:1px solid var(--border)">
+          <input id="shareUsernameInput" class="control" placeholder="Target Kaggle username" autocomplete="off" style="flex:1" required />
+          <select id="shareRoleSelect" class="control" aria-label="Role">
+            <option value="reader">Reader (View)</option>
+            <option value="writer">Writer (Edit)</option>
+          </select>
+          <button type="submit" class="primary">Share</button>
+        </form>
+
+        <div style="font-size:11.5px;color:var(--muted)">
+          Note: Kaggle's official API supports sharing <strong>Datasets</strong>. Private <strong>Notebooks</strong> must still be shared on <span class="mono">kaggle.com</span>.
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeModal('shareModal')">Close</button>
       </div>
     </div>
   </div>
@@ -3147,6 +3192,131 @@
     document.getElementById('btnRefreshSecrets').addEventListener('click', () => loadSecrets().catch(e => toast(e.message, 'err')));
     document.getElementById('btnCopyDotenv').addEventListener('click', () => copyAllSecrets(false));
     document.getElementById('btnCopyExports').addEventListener('click', () => copyAllSecrets(true));
+
+    async function openShareModal() {
+      const sel = document.getElementById('shareProfileSelect');
+      const valid = state.profiles.filter(p => p.type !== 'invalid');
+      if (!valid.length) {
+        toast('Add a valid Kaggle profile first', 'err');
+        return;
+      }
+      sel.innerHTML = valid.map(p => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join('');
+      sel.value = state.active && valid.some(p => p.name === state.active) ? state.active : valid[0].name;
+      document.getElementById('shareDatasetRef').value = '';
+      document.getElementById('shareDatasetMeta').textContent = '';
+      document.getElementById('shareCollabList').innerHTML = '';
+      openModal('shareModal');
+      await loadShareDatasets();
+    }
+
+    async function loadShareDatasets() {
+      const profile = document.getElementById('shareProfileSelect').value;
+      const dsSel = document.getElementById('shareDatasetSelect');
+      dsSel.innerHTML = '<option value="">Loading datasets...</option>';
+      try {
+        const res = await api(`/api/datasets?profile=${encodeURIComponent(profile)}&page_size=30`);
+        const items = res.datasets || [];
+        if (!items.length) {
+          dsSel.innerHTML = '<option value="">No datasets found (enter owner/slug below)</option>';
+          return;
+        }
+        dsSel.innerHTML = '<option value="">Select dataset...</option>' + items.map(d =>
+          `<option value="${esc(d.ref)}">${esc(d.ref)}${d.isPrivate ? ' (private)' : ''}</option>`
+        ).join('');
+        if (!document.getElementById('shareDatasetRef').value && items[0]) {
+          dsSel.value = items[0].ref;
+          document.getElementById('shareDatasetRef').value = items[0].ref;
+          await loadDatasetCollaborators();
+        }
+      } catch (err) {
+        dsSel.innerHTML = '<option value="">Failed to load (enter owner/slug below)</option>';
+        toast(err.message, 'err');
+      }
+    }
+
+    function renderShareCollaborators(data) {
+      document.getElementById('shareDatasetMeta').textContent =
+        `${data.ref} · ${data.title || ''} · ${data.is_private ? 'Private' : 'Public'}`;
+      const list = document.getElementById('shareCollabList');
+      const collabs = data.collaborators || [];
+      if (!collabs.length) {
+        list.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:6px 0">No collaborators yet.</div>';
+        return;
+      }
+      list.innerHTML = collabs.map(c => `
+        <div class="account-card" style="padding:8px 12px">
+          <div class="account-top">
+            <div class="btn-row">
+              <span class="mono" style="font-weight:600">${esc(c.username)}</span>
+              <span class="badge ${c.role === 'writer' ? 'accent' : ''}">${esc(c.role)}</span>
+            </div>
+            <button class="sm danger" type="button" onclick="removeDatasetCollaborator('${esc(c.username)}')">${ICONS.trash} Remove</button>
+          </div>
+        </div>`).join('');
+    }
+
+    async function loadDatasetCollaborators() {
+      const profile = document.getElementById('shareProfileSelect').value;
+      const ref = document.getElementById('shareDatasetRef').value.trim();
+      if (!ref) {
+        toast('Enter owner/dataset-slug first', 'err');
+        return;
+      }
+      const list = document.getElementById('shareCollabList');
+      list.innerHTML = '<div style="font-size:12px;color:var(--muted)">Loading collaborators...</div>';
+      try {
+        const res = await api('/api/datasets/collaborators', { method: 'POST', body: { profile, ref } });
+        renderShareCollaborators(res);
+      } catch (err) {
+        list.innerHTML = `<div class="account-error">${esc(err.message)}</div>`;
+      }
+    }
+
+    async function removeDatasetCollaborator(username) {
+      const profile = document.getElementById('shareProfileSelect').value;
+      const ref = document.getElementById('shareDatasetRef').value.trim();
+      try {
+        const res = await api('/api/datasets/share', {
+          method: 'POST',
+          body: { profile, ref, action: 'remove', username },
+        });
+        renderShareCollaborators(res);
+        toast(`Removed ${username}`);
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    }
+
+    document.getElementById('btnShareDataset').addEventListener('click', openShareModal);
+    document.getElementById('shareProfileSelect').addEventListener('change', loadShareDatasets);
+    document.getElementById('shareDatasetSelect').addEventListener('change', (ev) => {
+      if (ev.target.value) {
+        document.getElementById('shareDatasetRef').value = ev.target.value;
+        loadDatasetCollaborators();
+      }
+    });
+    document.getElementById('shareForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const profile = document.getElementById('shareProfileSelect').value;
+      const ref = document.getElementById('shareDatasetRef').value.trim();
+      const username = document.getElementById('shareUsernameInput').value.trim();
+      const role = document.getElementById('shareRoleSelect').value;
+      if (!ref || !username) {
+        toast('Dataset ref and username are required', 'err');
+        return;
+      }
+      try {
+        const res = await api('/api/datasets/share', {
+          method: 'POST',
+          body: { profile, ref, action: 'add', username, role },
+        });
+        document.getElementById('shareUsernameInput').value = '';
+        renderShareCollaborators(res);
+        toast(`Shared ${ref} with ${username} (${role})`);
+      } catch (err) {
+        toast(err.message, 'err');
+      }
+    });
 
     (async function init() {
       if (window.location.hash === '#secrets') {

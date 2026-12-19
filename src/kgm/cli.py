@@ -852,6 +852,7 @@ _MANAGER_HELP = f"""Kaggle Manager CLI (kgm) {__version__} -- profile-aware Kagg
 Usage:
   kgm accounts <add|list|current|use|remove|doctor|quota|sessions|env> ...
   kgm secrets <list|set|remove|env> ...
+  kgm share dataset <owner/slug> <--list|--add USER [--role reader|writer]|--remove USER>
   kgm ui [--host 127.0.0.1] [--port 8791] [--no-browser]
   kgm [--profile NAME] <kaggle command> [options]
   kgm run NAME -- <kaggle command> [options]
@@ -963,6 +964,62 @@ def _forward(args: list[str]) -> int:
     return int(result) if isinstance(result, int) else 0
 
 
+def share_cli(argv: list[str], profile: str | None = None) -> int:
+    """Share a dataset with specific Kaggle users (or explain notebook sharing limits)."""
+    from kgm.datasets import get_dataset_collaborators, update_dataset_collaborator
+
+    parser = argparse.ArgumentParser(
+        prog="kgm share",
+        description="Manage collaborators for a Kaggle dataset (notebooks must be shared on kaggle.com).",
+    )
+    sub = parser.add_subparsers(dest="kind", required=True)
+
+    ds = sub.add_parser("dataset", help="list, add, or remove dataset collaborators")
+    ds.add_argument("ref", help="dataset ref (owner/dataset-slug)")
+    mode = ds.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--list", action="store_true", help="list current collaborators")
+    mode.add_argument("--add", metavar="USERNAME", help="share dataset with USERNAME")
+    mode.add_argument("--remove", metavar="USERNAME", help="remove USERNAME from collaborators")
+    ds.add_argument("--role", choices=["reader", "writer"], default="reader", help="role for --add (default: reader)")
+
+    nb = sub.add_parser("notebook", help="show instructions for sharing a private notebook")
+    nb.add_argument("ref", help="notebook ref (owner/notebook-slug)")
+
+    args = parser.parse_args(argv)
+    if args.kind == "notebook":
+        cleaned = args.ref.strip().strip("/")
+        print(
+            "Kaggle's official API does not expose private notebook collaborator sharing.\n"
+            f"Open your notebook settings on Kaggle to share with specific users:\n"
+            f"  https://www.kaggle.com/code/{cleaned}"
+        )
+        return 0
+
+    prof = profile or current()
+    if not prof:
+        raise ProfileError("No active profile; pick one with 'kgm accounts use <name>' or pass --profile NAME")
+
+    if args.list:
+        res = get_dataset_collaborators(prof, args.ref)
+        collabs = res.get("collaborators") or []
+        print(f"Dataset: {res['ref']} ({'private' if res.get('is_private') else 'public'})")
+        if not collabs:
+            print("Collaborators: (none)")
+        else:
+            for c in collabs:
+                print(f"  {c['username']:<24} {c['role']}")
+        return 0
+
+    if args.add:
+        res = update_dataset_collaborator(prof, args.ref, "add", args.add, role=args.role)
+        print(f"Shared {res['ref']} with {res['username']} ({res['role']}).")
+        return 0
+
+    res = update_dataset_collaborator(prof, args.ref, "remove", args.remove)
+    print(f"Removed {res['username']} from {res['ref']}.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     try:
@@ -1016,6 +1073,9 @@ def main(argv: list[str] | None = None) -> int:
             return _forward(args)
         else:
             name = current()
+
+        if args and args[0] == "share":
+            return share_cli(args[1:], profile=name)
 
         if name:
             configure(name)
